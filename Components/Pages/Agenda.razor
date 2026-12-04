@@ -63,7 +63,7 @@
                 {
                     <button class="chip @(_buSel.Contains(b) ? "active" : "")" title="@L.F("Mostrar/ocultar os técnicos da {0}", b)" @onclick="() => AlternarBu(b)">@b@if (_buPadrao == b) {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
                 }
-                @if (BuAtualTexto != _buPadrao && (_buSel.Count <= 1)) { <button class="btn-link sm" title="@L["A agenda passa a abrir assim"]" @onclick="DefinirPadrao">@L["Tornar padrão"]</button> }
+                @if (BuAtualTexto != _buPadrao && (_buSel.Count <= 1)) { <button class="btn-link sm" title="@L["A agenda e a lista de técnicos passam a abrir assim"]" @onclick="DefinirPadrao">@L["Tornar padrão"]</button> }
             </div>
         }
         <div class="pop-wrap">
@@ -575,7 +575,7 @@ else
     private void AlternarBu(string b) { if (!_buSel.Remove(b)) _buSel.Add(b); if (_buSel.Count == BusVisiveis.Count) _buSel.Clear(); Montar(); }
     private void DefinirPadrao()
     {
-        try { Svc.DefinirBuPadrao(_ator, BuAtualTexto); _buPadrao = BuAtualTexto; Sessao.Avisar(_buPadrao == "" ? L["A agenda passa a abrir com todas as BUs."] : L.F("A agenda passa a abrir na BU {0}.", _buPadrao)); }
+        try { Svc.DefinirBuPadrao(_ator, BuAtualTexto); _buPadrao = BuAtualTexto; Sessao.Avisar(_buPadrao == "" ? L["A agenda e a lista de técnicos passam a abrir com todas as BUs."] : L.F("A agenda e a lista de técnicos passam a abrir na BU {0}.", _buPadrao)); }
         catch (Exception ex) { Sessao.Avisar(string.Join(" ", Ui.Erros(ex)), true); }
     }
     private List<Tecnico> TecnicosLinha() => TecnicosVisiveis.Where(t => _tecSel.Count > 0 ? _tecSel.Contains(t.Id)

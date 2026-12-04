@@ -22,6 +22,8 @@ mesmo design system CSS (`wwwroot/app.css` herdado + `wwwroot/tecnico.css`).
   - Quem é a administradora: em Administração → Usuários, marque **Administradora da HSA** (precisa ser da HSA). Sem ninguém marcado, o Administrador autoriza.
 * **Agenda com filtro de BU**: botões *Todas as BUs · HSA · HCHL · HPU* (filtra pela BU da ficha do técnico). Cada usuário tem uma **BU padrão** (★):
   a agenda abre nela e as outras ficam a um clique. Troca em **Tornar padrão** na própria agenda ou em Administração → Usuários.
+* **Técnicos com filtro de BU**: os mesmos botões (com a quantidade de técnicos ativos de cada BU) e a mesma BU padrão da agenda.
+  O filtro vale para as abas Equipe, Vencimentos e Requisitos e aptidão.
 
 ## Base de dados compartilhada
 

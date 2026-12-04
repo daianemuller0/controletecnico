@@ -19,8 +19,19 @@
     </div>
 </div>
 
+@if (BusVisiveis.Count > 1)
+{
+    <div class="ag-bu tec-bu" role="group" aria-label="@L["Filtrar por BU"]">
+        <button class="chip @(_buSel.Count == 0 ? "active" : "")" @onclick="@(() => _buSel.Clear())">@L["Todas as BUs"]@if (_buPadrao == "") {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
+        @foreach (var b in BusVisiveis)
+        {
+            <button class="chip @(_buSel.Contains(b) ? "active" : "")" title="@L.F("Mostrar/ocultar os técnicos da {0}", b)" @onclick="() => AlternarBu(b)">@b <span class="chip-n">@_tecs.Count(t => t.Ativo && Vocab.BuDe(t) == b)</span>@if (_buPadrao == b) {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
+        }
+        @if (BuAtualTexto != _buPadrao && _buSel.Count <= 1) { <button class="btn-link sm" title="@L["A agenda e a lista de técnicos passam a abrir assim"]" @onclick="DefinirPadrao">@L["Tornar padrão"]</button> }
+    </div>
+}
 <div class="tabs" role="tablist">
-    <button role="tab" class="tab @(_aba == "equipe" ? "active" : "")" @onclick='() => _aba = "equipe"'>@L["Equipe"] <span class="tab-badge">@_tecs.Count</span></button>
+    <button role="tab" class="tab @(_aba == "equipe" ? "active" : "")" @onclick='() => _aba = "equipe"'>@L["Equipe"] <span class="tab-badge">@TecsBu.Count(t => t.Ativo)</span></button>
     @if (_ator.Pode(Perm.EditarTecnicos))
     {
         <button role="tab" class="tab @(_aba == "imp" ? "active" : "")" @onclick='() => _aba = "imp"'>@L["Importar planilha"]</button>
@@ -41,7 +52,7 @@
         <input class="field busca" placeholder="@L["Buscar técnico, cidade…"]" @bind="_busca" @bind:event="oninput" aria-label="@L["Buscar técnico"]" />
         <SeletorLista Itens="@(_snap.Especialidades.Values.OrderBy(e => e.Nome).Select(e => new SeletorLista.ItemSel(e.Id, e.Nome)))" Value="@_fEsp" ValueChanged="@(async (string v) => { _fEsp = v; })" Placeholder="@L["Todas as especialidades"]" />
         <select class="field w-auto" @bind="_fPerfil" aria-label="@L["Perfil"]"><option value="">@L["Todos os perfis"]</option>@foreach (var p in Vocab.PerfisTecnico) { <option value="@p.Valor">@L[p.Rotulo]</option> }</select>
-        <button class="btn-ghost @(_inativos ? "on" : "")" aria-pressed="@_inativos" title="@(_inativos ? L["Voltar para os técnicos ativos"] : L["Ver só os técnicos inativos"])" @onclick="@(() => _inativos = !_inativos)">@Icons.Svg("user")@(_inativos ? L.F("Inativos ({0})", _tecs.Count(t => !t.Ativo)) : L.F("Ver inativos ({0})", _tecs.Count(t => !t.Ativo)))</button>
+        <button class="btn-ghost @(_inativos ? "on" : "")" aria-pressed="@_inativos" title="@(_inativos ? L["Voltar para os técnicos ativos"] : L["Ver só os técnicos inativos"])" @onclick="@(() => _inativos = !_inativos)">@Icons.Svg("user")@(_inativos ? L.F("Inativos ({0})", TecsBu.Count(t => !t.Ativo)) : L.F("Ver inativos ({0})", TecsBu.Count(t => !t.Ativo)))</button>
     </div>
     <div class="table-wrap"><table class="grid-tbl">
         <thead><tr><th>@L["Técnico"]</th><th>@L["Status agora"]</th><th>@L["Onde mora"]</th><th>@L["Especialidades"]</th><th>@L["Próximo período disponível"]</th><th>@L["Documentos"]</th></tr></thead>
@@ -164,7 +175,7 @@ else if (_aba == "venc")
         <div class="imp-n pos"><b>@_venc.Count(v => v.Status is Vocab.DocValido or Vocab.DocSemVenc)</b>@L["válidos"]</div>
     </div>
     <div class="toolbar">
-        <SeletorLista Itens="@(_tecs.OrderBy(t => t.Nome).Select(t => new SeletorLista.ItemSel(t.Id, t.Nome)))" Value="@_vTec" ValueChanged="@(async (string v) => { _vTec = v; })" Placeholder="@L["Todos os técnicos"]" />
+        <SeletorLista Itens="@(TecsBu.OrderBy(t => t.Nome).Select(t => new SeletorLista.ItemSel(t.Id, t.Nome)))" Value="@_vTec" ValueChanged="@(async (string v) => { _vTec = v; })" Placeholder="@L["Todos os técnicos"]" />
         <CampoLista Value="@_vCat" ValueChanged="@((string v) => { _vCat = v; })" Opcoes="@(Vocab.CategoriasDoc)" Placeholder="@L["Todas as categorias"]" Class="field w-auto" />
         <CampoLista Value="@_vNorma" ValueChanged="@((string v) => { _vNorma = v; })" Opcoes="@(_venc.Select(v => v.Doc.Norma))" Placeholder="@L["Todas as normas"]" Class="field w-auto" />
         <select class="field w-auto" @bind="_vSt"><option value="">@L["Todas as situações"]</option>@foreach (var s in Vocab.StatusDoc.Where(s => s.Key != Vocab.DocAusente)) {<option value="@s.Key">@L[s.Label]</option>}</select>
@@ -261,7 +272,22 @@ else if (_aba == "apt")
 @code {
     private Task<string?> CriarServ(string nome) { var s = Svc.CriarServicoRapido(_ator, nome); _snap = Svc.Foto(_ator); return Task.FromResult<string?>(s.Id); }
     private Ator _ator = new(); private Snapshot _snap = new(); private List<Tecnico> _tecs = new(); private List<Evento> _eventos = new();
-    private Dictionary<string, Estado> _estados = new(); private List<DocEngine.Linha> _venc = new();
+    private Dictionary<string, Estado> _estados = new(); private List<DocEngine.Linha> _vencTodos = new();
+    /// <summary>Vencimentos dos técnicos das BUs escolhidas no filtro.</summary>
+    private IEnumerable<DocEngine.Linha> _venc => _vencTodos.Where(v => _buSel.Count == 0 || (_snap.Tecnico(v.Doc.TecnicoId) is { } t && NaBu(t)));
+
+    // ---- filtro de BU (pela BU da ficha), igual ao da agenda e com a mesma BU padrão do usuário
+    private HashSet<string> _buSel = new(); private string _buPadrao = "";
+    private List<string> BusVisiveis => Vocab.Bus.Select(b => b.Cod).Where(_ator.VeBu).ToList();
+    private bool NaBu(Tecnico t) => _buSel.Count == 0 || _buSel.Contains(Vocab.BuDe(t));
+    private IEnumerable<Tecnico> TecsBu => _tecs.Where(NaBu);
+    private string BuAtualTexto => _buSel.Count == 1 ? _buSel.First() : "";
+    private void AlternarBu(string b) { if (!_buSel.Remove(b)) _buSel.Add(b); if (_buSel.Count == BusVisiveis.Count) _buSel.Clear(); _vTec = ""; }
+    private void DefinirPadrao()
+    {
+        try { Svc.DefinirBuPadrao(_ator, BuAtualTexto); _buPadrao = BuAtualTexto; Sessao.Avisar(_buPadrao == "" ? L["A agenda e a lista de técnicos passam a abrir com todas as BUs."] : L.F("A agenda e a lista de técnicos passam a abrir na BU {0}.", _buPadrao)); }
+        catch (Exception ex) { Sessao.Avisar(string.Join(" ", Ui.Erros(ex)), true); }
+    }
     private string _aba = "equipe", _busca = "", _fEsp = "", _fPerfil = ""; private bool _inativos, _aOutros;   // padrão: só os ativos; o botão troca para só os inativos
     private string _vTec = "", _vCat = "", _vNorma = "", _vSt = ""; private DateTime? _vDe, _vAte;
     private string _aPlanta = "", _aServ = ""; private bool _aSo; private DateTime _aDe, _aAte;
@@ -270,6 +296,7 @@ else if (_aba == "apt")
     protected override async Task OnInitializedAsync()
     {
         _ator = await Sessao.AtorAsync(); Sessao.Mudou += Ao;
+        _buPadrao = Svc.BuPadrao(_ator); if (_buPadrao != "") _buSel = new() { _buPadrao };
         Carregar();
         var h = Tempo.ParaLocal(DateTime.UtcNow, _snap.FusoPadrao).Date; _aDe = h.AddDays(1); _aAte = h.AddDays(5);
     }
@@ -284,10 +311,10 @@ else if (_aba == "apt")
         var agora = DateTime.UtcNow;
         _estados = _tecs.Where(t => t.Ativo).ToDictionary(t => t.Id, t => AgendaEngine.EstadoEm(_snap, _eventos, t, agora, agora));
         var ids = _tecs.Select(t => t.Id).ToHashSet();
-        _venc = DocEngine.Vencimentos(_snap, DocEngine.Hoje(_snap.FusoPadrao)).Where(v => ids.Contains(v.Doc.TecnicoId)).ToList();
+        _vencTodos = DocEngine.Vencimentos(_snap, DocEngine.Hoje(_snap.FusoPadrao)).Where(v => ids.Contains(v.Doc.TecnicoId)).ToList();
     }
 
-    private IEnumerable<Tecnico> Filtrados => _tecs.Where(t => t.Ativo != _inativos && (_fPerfil == "" || (string.IsNullOrEmpty(t.Perfil) ? Vocab.PerfilCampo : t.Perfil) == _fPerfil)
+    private IEnumerable<Tecnico> Filtrados => TecsBu.Where(t => t.Ativo != _inativos && (_fPerfil == "" || (string.IsNullOrEmpty(t.Perfil) ? Vocab.PerfilCampo : t.Perfil) == _fPerfil)
         && (string.IsNullOrEmpty(_fEsp) || Ui.Ids(t.EspecialidadeIds).Contains(_fEsp))
         && (string.IsNullOrWhiteSpace(_busca) || DocEngine.Norm($"{t.Nome} {t.Cidade} {t.Estado} {t.Matricula}").Contains(DocEngine.Norm(_busca)))).OrderBy(t => t.Nome);
 
@@ -309,7 +336,7 @@ else if (_aba == "apt")
         if (fim <= ini) return new();
         var reqs = DocEngine.RequisitosDe(_snap, new[] { _aServ }, new[] { _aPlanta });
         var hoje = DocEngine.Hoje(_snap.FusoPadrao);
-        foreach (var t in _tecs.Where(t => t.Ativo))
+        foreach (var t in TecsBu.Where(t => t.Ativo))
         {
             if (!_aOutros && !Vocab.SempreDisponivel(t.Perfil)) continue;      // não contam como disponíveis, salvo se pedir
             if (!string.IsNullOrEmpty(_aServ) && Ui.Ids(t.ServicoIds).Length > 0 && !Ui.Ids(t.ServicoIds).Contains(_aServ)) continue;

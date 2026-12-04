@@ -63,5 +63,8 @@
   "Autorizada. A viagem continua como rascunho: não foi possível passar para {0} (conflito ou pendência). Quem lançou pode ajustar e confirmar.": "Autorizado. El viaje sigue como borrador: no fue posible pasar a {0} (conflicto o pendiente). Quien lo registró puede ajustar y confirmar.",
   "Até hoje ({0}) · com o planejado até {1}: {2}%": "Hasta hoy ({0}) · con lo planificado hasta {1}: {2}%",
   "até hoje ({0})": "hasta hoy ({0})",
-  "até hoje ({0}) · {1} técnico(s)": "hasta hoy ({0}) · {1} técnico(s)"
+  "até hoje ({0}) · {1} técnico(s)": "hasta hoy ({0}) · {1} técnico(s)",
+  "A agenda e a lista de técnicos passam a abrir assim": "La agenda y la lista de técnicos pasarán a abrir así",
+  "A agenda e a lista de técnicos passam a abrir com todas as BUs.": "La agenda y la lista de técnicos pasarán a abrir con todas las BUs.",
+  "A agenda e a lista de técnicos passam a abrir na BU {0}.": "La agenda y la lista de técnicos pasarán a abrir en la BU {0}."
 }
