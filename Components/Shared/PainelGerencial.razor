@@ -41,7 +41,7 @@
     }
 
     @if (Ver("cartoes")) {<div class="gp-heads">
-        @Head(_buFiltro.Count == 1 ? L.F("Ocupação da BU {0}", _buFiltro.First()) : L["Ocupação da BU"], $"{_ocup:0}%", (_ocupBu.Count > 1 ? string.Join(" · ", _ocupBu.Select(b => $"{b.bu} {b.pct:0}%")) + " — " : "") + L["Técnico-dias ocupados (planta, viagem e compromissos) ÷ técnico-dias úteis na empresa, sem feriados e sem o que fica fora da conta (férias, folgas, afastamentos, compromisso pessoal)"] + (_trainees > 0 ? " · " + L.F("sem {0} trainee(s)", _trainees) : ""), "#0369a1", _ocup)
+        @Head(_buFiltro.Count == 1 ? L.F("Ocupação da BU {0}", _buFiltro.First()) : L["Ocupação da BU"], $"{_ocup:0}%", (OcupAteHoje ? L.F("Até hoje ({0}) · com o planejado até {1}: {2}%", _fimOcup.ToString("dd/MM"), _ate.ToString("dd/MM"), _ocupPrev.ToString("0")) + " — " : "") + (_ocupBu.Count > 1 ? string.Join(" · ", _ocupBu.Select(b => $"{b.bu} {b.pct:0}%")) + " — " : "") + L["Técnico-dias ocupados (planta, viagem e compromissos) ÷ técnico-dias úteis na empresa, sem feriados e sem o que fica fora da conta (férias, folgas, afastamentos, compromisso pessoal)"] + (_trainees > 0 ? " · " + L.F("sem {0} trainee(s)", _trainees) : ""), "#0369a1", _ocup)
         @Head(L["Dias de campo"], _diasCampo.ToString("N0"), L["Técnico-dias com atendimento ou deslocamento (todos os técnicos e todos os dias)"], "#004785", null)
         @Head(L["Viagens no período"], _nViagens.ToString("N0"), L.F("{0} realizada(s) · {1} em andamento ou prevista(s)", _nRealizadas, _nViagens - _nRealizadas), "#d9822b", null)
         @Head(L["Documentos em dia (hoje)"], $"{_docOk:0}%", L.F("{0} de {1} válidos", _docs.Valido + _docs.SemVenc, _docs.Total), _docOk >= 90 ? "#1f9254" : _docOk >= 75 ? "#b7791f" : "#c0392b", _docOk)
@@ -57,7 +57,7 @@
         </div>}
 
         @if (Ver("ocupbu") && _ocupBu.Count > 1) {<div class="gp-card">
-            <h3>@L["Ocupação da BU"] <span class="hint">@L["no período"]</span></h3>
+            <h3>@L["Ocupação da BU"] <span class="hint">@(OcupAteHoje ? L.F("até hoje ({0})", _fimOcup.ToString("dd/MM")) : L["no período"])</span></h3>
             @foreach (var b in _ocupBu)
             {
                 <div class="gp-hb" title="@L.F("{0}: {1} de {2} técnico-dias úteis ocupados", b.bu, b.oc, b.dias)"><div class="gp-hb-r"><span><strong>@b.bu</strong> <span class="muted">@L[Vocab.Bus.First(x => x.Cod == b.bu).Nome.Split('—').Last().Trim()]</span></span><strong>@b.pct.ToString("0")%</strong></div><div class="gp-hb-t"><span style="width:@Pct(b.pct);background:@CorOcup(b.pct)"></span></div></div>
@@ -66,7 +66,7 @@
         </div>}
 
         @if (Ver("ocuptec")) {<div class="gp-card gp-largo gp-ocuptec">
-            <h3>@L["Ocupação por técnico"] <span class="hint">@L.F("no período · {0} técnico(s)", _ocupTec.Count)</span></h3>
+            <h3>@L["Ocupação por técnico"] <span class="hint">@(OcupAteHoje ? L.F("até hoje ({0}) · {1} técnico(s)", _fimOcup.ToString("dd/MM"), _ocupTec.Count) : L.F("no período · {0} técnico(s)", _ocupTec.Count))</span></h3>
             @if (_ocupTec.Count == 0) { <p class="muted">@L["Nenhum técnico de campo no período."]</p> }
             <div class="gp-ot-lista">
                 @foreach (var t in _ocupTec)
@@ -246,7 +246,9 @@
     private List<(string nome, int dias)> _clientes = new();
     private (int Total, int Valido, int SemVenc, int Proximo, int Vencido) _docs;
     private List<(string rot, string cor, int n)> _modais = new();
-    private double _ocup, _docOk; private int _diasCampo, _trainees, _nViagens, _nRealizadas;
+    private double _ocup, _ocupPrev, _docOk; private DateTime _fimOcup;
+    /// <summary>A ocupação foi cortada em hoje (período que já começou e ainda não terminou).</summary>
+    private bool OcupAteHoje => _fimOcup < _ate; private int _diasCampo, _trainees, _nViagens, _nRealizadas;
     private List<(string nome, int real, int and, int prev)> _classif = new(); private int _maxClassif = 1;
     // ocupação separada: por técnico e por BU (mesma regra do cartão: técnico-dias ocupados ÷ técnico-dias úteis)
     private List<(string nome, string bu, int oc, int dias, double pct)> _ocupTec = new();
@@ -331,7 +333,10 @@
 
         // faixas: por semana até ~6 semanas; acima disso, por mês
         _porMes = (_ate - _de).TotalDays > 45;
-        _faixas = new(); int utilTot = 0, campoTot = 0, volume = 0;
+        _faixas = new(); int utilTot = 0, campoTot = 0, volume = 0, utilPrev = 0, campoPrev = 0;
+        // ocupação conta até hoje: num período que já começou (ex.: "Este mês") os dias que ainda não chegaram ficam de fora.
+        // Período todo no futuro ("Próximos 30 dias", mês que vem) é previsão: conta o que está planejado.
+        _fimOcup = _atalho == "prox30" || _de > _hoje ? _ate : (_ate < _hoje ? _ate : _hoje);
         var ini0 = _porMes ? new DateTime(_de.Year, _de.Month, 1) : _de.AddDays(-(((int)_de.DayOfWeek + 6) % 7));
         for (var f = ini0; f <= _ate; f = _porMes ? f.AddMonths(1) : f.AddDays(7))
         {
@@ -341,18 +346,21 @@
             for (var d = a; d <= b; d = d.AddDays(1))
             {
                 // ocupação: só os dias úteis de cada técnico; volume de dias de campo: todos os dias (inclusive fim de semana e feriado)
-                tecDias += BaseDia(d); var r = Dia(d, evOc, soNaEmpresa: true); at += r.at; des += r.des; comp += r.comp; prov += r.prov;
+                var bd = BaseDia(d); var r = Dia(d, evOc, soNaEmpresa: true);
+                tecDias += bd; at += r.at; des += r.des; comp += r.comp; prov += r.prov;
+                utilPrev += bd; campoPrev += r.at + r.des + r.comp;
+                if (d <= _fimOcup) { utilTot += bd; campoTot += r.at + r.des + r.comp; }
                 var t = Dia(d, ev); diasCampo += t.at + t.des;
             }
             volume += diasCampo;
             var tot = (double)Math.Max(1, tecDias);
-            utilTot += tecDias; campoTot += (int)(at + des + comp);
             var (ua, _) = Janela(a); var (_, ub) = Janela(b);
             var nv = viagens.Count(x => x.ini >= ua && x.ini < ub);
             var rot = _porMes ? f.ToString("MMM/yy", L.Cultura) : $"{a:dd/MM}";
             _faixas.Add((rot, 100 * at / tot, 100 * des / tot, 100 * comp / tot, 100 * prov / tot, nv, diasCampo));
         }
         _diasCampo = volume; _ocup = utilTot == 0 ? 0 : 100.0 * campoTot / utilTot;
+        _ocupPrev = utilPrev == 0 ? 0 : 100.0 * campoPrev / utilPrev;
 
         // ocupação por técnico: dias úteis em que ele estava na empresa (base) e, desses, os ocupados
         var ocPorTec = evOc.Where(e => e.Bloqueia).GroupBy(e => e.TecnicoId).ToDictionary(g => g.Key, g => g.ToList());
@@ -360,7 +368,7 @@
         foreach (var t in ocup.Values)
         {
             int baseD = 0, oc = 0; ocPorTec.TryGetValue(t.Id, out var l);
-            for (var d = _de; d <= _ate; d = d.AddDays(1))
+            for (var d = _de; d <= _fimOcup; d = d.AddDays(1))
             {
                 if (!Conta(t, d)) continue;
                 baseD++;

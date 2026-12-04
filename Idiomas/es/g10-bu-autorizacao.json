@@ -60,5 +60,8 @@
   "Esta viagem não está aguardando autorização.": "Este viaje no está esperando autorización.",
   "Informe o motivo da recusa.": "Indique el motivo del rechazo.",
   "BU inválida.": "BU inválida.",
-  "Autorizada. A viagem continua como rascunho: não foi possível passar para {0} (conflito ou pendência). Quem lançou pode ajustar e confirmar.": "Autorizado. El viaje sigue como borrador: no fue posible pasar a {0} (conflicto o pendiente). Quien lo registró puede ajustar y confirmar."
+  "Autorizada. A viagem continua como rascunho: não foi possível passar para {0} (conflito ou pendência). Quem lançou pode ajustar e confirmar.": "Autorizado. El viaje sigue como borrador: no fue posible pasar a {0} (conflicto o pendiente). Quien lo registró puede ajustar y confirmar.",
+  "Até hoje ({0}) · com o planejado até {1}: {2}%": "Hasta hoy ({0}) · con lo planificado hasta {1}: {2}%",
+  "até hoje ({0})": "hasta hoy ({0})",
+  "até hoje ({0}) · {1} técnico(s)": "hasta hoy ({0}) · {1} técnico(s)"
 }

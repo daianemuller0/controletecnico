@@ -164,6 +164,7 @@ Na parte de baixo da Visão operacional há um painel visual para a diretoria, c
   - Contam só os **dias úteis da jornada de cada técnico**; feriados ficam de fora e férias, folgas e afastamentos tiram o dia da base.
   - Com filtro de **BU**, a ocupação usa os técnicos da BU de registro da ficha. Viagens, transporte e classificação usam a BU de origem da viagem.
   - A ocupação aparece separada em **Ocupação da BU** (cartão do topo e barras HSA / HCHL / HPU) e **Ocupação por técnico** (cada técnico de campo, do mais ocupado ao menos ocupado), pela mesma regra.
+  - A ocupação conta **até hoje**: num período que já começou (ex.: "Este mês"), os dias que ainda não chegaram ficam fora da conta. O cartão mostra também a ocupação "com o planejado até o fim do período". Período todo no futuro ("Próximos 30 dias", mês que vem) é previsão e conta o planejado.
   - No **Modo automático**, os Indicadores gerenciais passam **uma BU por vez: primeiro HSA, depois HCHL, depois HPU** (só as BUs que a pessoa enxerga).
 - **Dias de campo** = técnico-dias com atendimento ou deslocamento planejado/confirmado, de todos os técnicos e em todos os dias.
 - **Período na empresa** (início na Howden e data de saída da ficha): fora desse período o técnico não conta em **nenhum** indicador.
