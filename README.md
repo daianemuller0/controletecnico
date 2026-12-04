@@ -167,8 +167,8 @@ Na parte de baixo da Visão operacional há um painel visual para a diretoria, c
   - Contam só **técnicos de campo** que não sejam trainee, e só entre o **início na Howden** e a **data de saída** da ficha.
   - Contam só os **dias úteis da jornada de cada técnico**; feriados ficam de fora e férias, folgas e afastamentos tiram o dia da base.
   - Com filtro de **BU**, a ocupação usa os técnicos da BU de registro da ficha. Viagens, transporte e classificação usam a BU de origem da viagem.
-  - **Ocupação da BU** (cartão do topo e gráfico): vem da **BU cadastrada na viagem** — técnico-dias ocupados em viagens da BU (com técnicos de qualquer BU, ex.: técnico da HSA numa viagem da HCHL conta na HCHL) ÷ técnico-dias úteis da equipe da BU. Compromisso sem viagem conta na BU do técnico.
-  - **Ocupação da equipe** (ao lado): % geral dos técnicos da BU (pela ficha), em viagens de qualquer BU.
+  - **Ocupação da BU** (primeiro cartão do topo): vem da **BU cadastrada na viagem** — técnico-dias ocupados em viagens da BU (com técnicos de qualquer BU, ex.: técnico da HSA numa viagem da HCHL conta na HCHL) ÷ técnico-dias úteis da equipe da BU. Compromisso sem viagem conta na BU do técnico.
+  - **Ocupação da equipe** (segundo cartão do topo, ao lado da Ocupação da BU): % geral dos técnicos da BU (pela ficha), em viagens de qualquer BU. Com mais de uma BU na tela, os dois cartões mostram também a % de cada BU.
   - A ocupação conta **até hoje**: num período que já começou (ex.: "Este mês"), os dias que ainda não chegaram ficam fora da conta. O cartão mostra também a ocupação "com o planejado até o fim do período". Período todo no futuro ("Próximos 30 dias", mês que vem) é previsão e conta o planejado.
   - No **Modo automático**, os Indicadores gerenciais passam **uma BU por vez: primeiro HSA, depois HCHL, depois HPU**, cada BU com **todos os gráficos numa tela só**.
     Quem é da HCHL/HPU vê só as próprias BUs (sem a HSA); quem não tem restrição de BU vê as três. Em Administração → Apresentação escolha

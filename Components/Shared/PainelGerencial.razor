@@ -35,7 +35,8 @@
     }
 
     @if (Ver("cartoes")) {<div class="gp-heads">
-        @Head(_buFiltro.Count == 1 ? L.F("Ocupação da BU {0}", _buFiltro.First()) : L["Ocupação da BU"], $"{_ocupBuTot:0}%", (OcupAteHoje ? L.F("Até hoje ({0}) · com o planejado até {1}: {2}%", _fimOcup.ToString("dd/MM"), _ate.ToString("dd/MM"), _ocupBuPrev.ToString("0")) + " — " : "") + L["Técnico-dias ocupados em viagens da BU (pela BU cadastrada na viagem) ÷ técnico-dias úteis da equipe da BU, sem feriados e sem o que fica fora da conta (férias, folgas, afastamentos, compromisso pessoal)"] + (_trainees > 0 ? " · " + L.F("sem {0} trainee(s)", _trainees) : ""), "#0369a1", _ocupBuTot)
+        @Head(_buFiltro.Count == 1 ? L.F("Ocupação da BU {0}", _buFiltro.First()) : L["Ocupação da BU"], $"{_ocupBuTot:0}%", (OcupAteHoje ? L.F("Até hoje ({0}) · com o planejado até {1}: {2}%", _fimOcup.ToString("dd/MM"), _ate.ToString("dd/MM"), _ocupBuPrev.ToString("0")) + " — " : "") + PorBu(_ocupBu) + L["Técnico-dias ocupados em viagens da BU (pela BU cadastrada na viagem) ÷ técnico-dias úteis da equipe da BU, sem feriados e sem o que fica fora da conta (férias, folgas, afastamentos, compromisso pessoal)"] + (_trainees > 0 ? " · " + L.F("sem {0} trainee(s)", _trainees) : ""), "#0369a1", _ocupBuTot)
+        @Head(L["Ocupação da equipe"], $"{_ocupEqTot:0}%", (OcupAteHoje ? L.F("até hoje ({0})", _fimOcup.ToString("dd/MM")) + " — " : "") + PorBu(_ocupEq) + L["Técnicos de campo pela BU da ficha (sem trainees), em viagens de qualquer BU: técnico-dias ocupados ÷ técnico-dias úteis."], "#0f766e", _ocupEqTot)
         @Head(L["Dias de campo"], _diasCampo.ToString("N0"), L["Técnico-dias com atendimento ou deslocamento (todos os técnicos e todos os dias)"], "#004785", null)
         @Head(L["Viagens no período"], _nViagens.ToString("N0"), L.F("{0} realizada(s) · {1} em andamento ou prevista(s)", _nRealizadas, _nViagens - _nRealizadas), "#d9822b", null)
         @Head(L["Documentos em dia (hoje)"], $"{_docOk:0}%", L.F("{0} de {1} válidos", _docs.Valido + _docs.SemVenc, _docs.Total), _docOk >= 90 ? "#1f9254" : _docOk >= 75 ? "#b7791f" : "#c0392b", _docOk)
@@ -48,14 +49,6 @@
                 @Donut(_situacao.Select(x => (x.rot, x.cor, (double)x.n)).ToList(), _estados.Count.ToString(), L["técnicos"])
                 <ul class="gp-leg">@foreach (var x in _situacao) {<li><i style="background:@x.cor"></i><span class="gp-leg-n">@x.rot</span><strong>@x.n</strong><span class="gp-leg-p">@Parte(x.n, _situacao.Sum(y => y.n))</span></li>}</ul>
             </div>
-        </div>}
-
-        @if (Ver("ocupbu")) {<div class="gp-card gp-oc" style="@O("ocupbu")">
-            @OcupCard(L["Ocupação da BU"], _ocupBuTot, _ocupBu, L["Pela BU cadastrada na viagem: técnico-dias em viagens da BU (com técnicos de qualquer BU) ÷ técnico-dias úteis da equipe da BU."])
-        </div>}
-
-        @if (Ver("ocuptec")) {<div class="gp-card gp-oc" style="@O("ocuptec")">
-            @OcupCard(L["Ocupação da equipe"], _ocupEqTot, _ocupEq, L["Técnicos de campo pela BU da ficha (sem trainees), em viagens de qualquer BU: técnico-dias ocupados ÷ técnico-dias úteis."])
         </div>}
 
         @if (Ver("semanas")) {<div class="gp-card gp-largo" style="@O("semanas")">
@@ -177,8 +170,8 @@
         if (!Auto) return "";
         var largos = new[] { "semanas", "meses", "classificacao" };
         var un = AutoEtapas.Graficos.Select(g => g.Chave).Where(k => k != "cartoes" && Ver(k)).Sum(k => largos.Contains(k) ? 2 : 1);
-        var linhas = un <= 4 ? 1 : un <= 8 ? 2 : 3;
-        var cols = Math.Max(Math.Min(un, 3), (int)Math.Ceiling(un / (double)linhas));
+        // menos linhas primeiro; depois a grade sem buracos (ex.: 10 = 5 colunas × 2 linhas)
+        var cols = un <= 4 ? Math.Max(un, 2) : new[] { 4, 5, 3 }.OrderBy(c => (int)Math.Ceiling(un / (double)c)).ThenBy(c => (int)Math.Ceiling(un / (double)c) * c - un).First();
         return $"--cols:{cols}";
     }
     /// <summary>Modo automático: mostra só esta BU (a apresentação passa HSA, HCHL e HPU, uma de cada vez).</summary>
@@ -441,27 +434,12 @@
         <div class="gp-head" style="--c:@cor">
             <div class="gp-head-r">@rot</div><div class="gp-head-v">@valor</div>
             @if (pct is not null) { <div class="gp-head-t"><span style="width:@Pct(pct.Value)"></span></div> }
-            <div class="gp-head-s">@sub</div>
+            <div class="gp-head-s" title="@sub">@sub</div>
         </div>
     };
 
-    private RenderFragment OcupCard(string titulo, double total, List<(string bu, int oc, int dias, double pct)> lista, string nota) => __builder =>
-    {
-        <h3>@titulo <span class="hint">@(OcupAteHoje ? L.F("até hoje ({0})", _fimOcup.ToString("dd/MM")) : L["no período"])</span></h3>
-        <div class="gp-oc-v" style="color:@CorOcup(total)">@total.ToString("0")%</div>
-        <div class="gp-hb-t gp-oc-t"><span style="width:@Pct(total);background:@CorOcup(total)"></span></div>
-        <div class="gp-oc-s muted">@L.F("{0} de {1} técnico-dias úteis", lista.Sum(x => x.oc), lista.Sum(x => x.dias))</div>
-        @if (lista.Count > 1)
-        {
-            <div class="gp-oc-bus">
-                @foreach (var b in lista)
-                {
-                    <div class="gp-hb" title="@L.F("{0}: {1} de {2} técnico-dias úteis ocupados", b.bu, b.oc, b.dias)"><div class="gp-hb-r"><span><strong>@b.bu</strong> <span class="muted">@L[Vocab.Bus.First(x => x.Cod == b.bu).Nome.Split('—').Last().Trim()]</span></span><strong>@b.pct.ToString("0")%</strong></div><div class="gp-hb-t"><span style="width:@Pct(b.pct);background:@CorOcup(b.pct)"></span></div></div>
-                }
-            </div>
-        }
-        <p class="muted sm gp-oc-n">@nota</p>
-    };
+    /// <summary>Quebra por BU para o texto do cartão (só com mais de uma BU na tela).</summary>
+    private static string PorBu(List<(string bu, int oc, int dias, double pct)> l) => l.Count > 1 ? string.Join(" · ", l.Select(b => $"{b.bu} {b.pct:0}%")) + " — " : "";
 
     private RenderFragment Donut(List<(string rot, string cor, double n)> itens, string centro, string legenda) => __builder =>
     {

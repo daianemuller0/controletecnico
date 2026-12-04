@@ -468,7 +468,7 @@ input[type=checkbox], input[type=radio] { width: auto !important; accent-color: 
 .gp { margin-top: 18px; }
 .gp-titulo { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .gp-titulo h2 { margin: 0; font-size: 18px; color: var(--navy, #004785); }
-.gp-heads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.gp-heads { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .gp-head { background: #fff; border: 1px solid var(--line, #dde3ea); border-left: 5px solid var(--c); border-radius: 12px; padding: 14px 16px; }
 .gp-head-r { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #5b6b80; font-weight: 600; }
 .gp-head-v { font-size: 38px; font-weight: 700; color: var(--c); line-height: 1.1; margin: 4px 0; }
@@ -558,7 +558,7 @@ body.auto-on .mes-cab { position: sticky; top: 0; z-index: 3; }
 .gp-auto .gp-leg { font-size: 16px; } .gp-auto .gp-leg-h { font-size: 14px; } .gp-auto .gp-hb-r { font-size: 16px; } .gp-auto .gp-hb-t { height: 12px; }
 .gp-auto .gp-pilha-h { height: 34px; border-radius: 9px; }
 .gp-auto .gp-head, .gp-auto .gp-card { opacity: 0; animation: gpIn .8s cubic-bezier(.2,.8,.2,1) forwards; }
-.gp-auto .gp-head:nth-child(1) { animation-delay: .2s; } .gp-auto .gp-head:nth-child(2) { animation-delay: .5s; } .gp-auto .gp-head:nth-child(3) { animation-delay: .8s; } .gp-auto .gp-head:nth-child(4) { animation-delay: 1.1s; }
+.gp-auto .gp-head:nth-child(1) { animation-delay: .2s; } .gp-auto .gp-head:nth-child(2) { animation-delay: .5s; } .gp-auto .gp-head:nth-child(3) { animation-delay: .8s; } .gp-auto .gp-head:nth-child(4) { animation-delay: 1.1s; } .gp-auto .gp-head:nth-child(5) { animation-delay: 1.4s; }
 .gp-auto .gp-card:nth-child(1) { animation-delay: 1.5s; } .gp-auto .gp-card:nth-child(2) { animation-delay: 2.1s; } .gp-auto .gp-card:nth-child(3) { animation-delay: 2.7s; }
 .gp-auto .gp-card:nth-child(4) { animation-delay: 3.3s; } .gp-auto .gp-card:nth-child(5) { animation-delay: 3.9s; } .gp-auto .gp-card:nth-child(6) { animation-delay: 4.5s; }
 .gp-auto .gp-col .gp-pilha, .gp-auto .gp-par .b { transform-origin: bottom; animation: gpCresce 1s ease both; animation-delay: inherit; }
@@ -880,7 +880,7 @@ body.apresentacao .gp-cl-l { font-size: 18px; grid-template-columns: minmax(160p
 }
 .gp-auto .gp-head-s { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 /* no modo automático os 4 cartões do topo ficam sempre numa linha só (senão ocupam a tela inteira em notebook) */
-.gp-auto .gp-heads, body .gp-auto .gp-heads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gp-auto .gp-heads, body .gp-auto .gp-heads { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .gp-auto .gp-head-s { -webkit-line-clamp: 3; }
 /* gráfico largo no fim da tela continua largo (a regra do último cartão era para a tela única antiga) */
 .gp-auto .gp-grid > .gp-largo:last-child { grid-column: span 2; }
@@ -930,3 +930,9 @@ body.apresentacao .op-bu { display: none; }
     body.apresentacao .gp-auto .gp-cl-l { font-size: 13px; gap: 8px; } body.apresentacao .gp-auto .gp-cl-t { height: 14px; } body.apresentacao .gp-auto .gp-cl-l strong { font-size: 15px; }
     body.apresentacao .gp-auto .gp-leg li { line-height: 1.25; }
 }
+/* texto explicativo dos cartões do topo: no máximo 4 linhas (o texto inteiro fica na dica ao passar o mouse) */
+.gp-head-s { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* roscas no modo automático: a rosca cede espaço para a legenda não ficar abreviada */
+.gp-auto .gp-donut, body.apresentacao .gp-auto .gp-donut { width: min(38%, 150px); height: auto; flex: none; }
+.gp-auto .gp-leg, body .gp-auto .gp-leg { font-size: clamp(13px, .95vw, 19px); flex: 1; min-width: 0; }
+.gp-auto .gp-leg li { white-space: nowrap; }

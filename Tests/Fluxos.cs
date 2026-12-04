@@ -2220,12 +2220,12 @@ public class BuAutorizacaoHsaTests
     }
 
     [Fact]
-    public void Apresentacao_gravada_antes_ganha_os_graficos_novos_de_ocupacao()
+    public void Apresentacao_gravada_antes_perde_os_graficos_de_ocupacao_que_viraram_cartoes()
     {
-        var antiga = AutoEtapas.Ler("{\"Graficos\":[\"cartoes\",\"semanas\"]}");
-        Assert.Contains("ocuptec", antiga.Graficos); Assert.Contains("ocupbu", antiga.Graficos); Assert.DoesNotContain("docs", antiga.Graficos);
-        antiga.Graficos.Remove("ocuptec");
+        // ocupação da BU e da equipe agora são cartões do topo: as chaves antigas somem, o resto (e a ordem) fica
+        var antiga = AutoEtapas.Ler("{\"Graficos\":[\"cartoes\",\"ocupbu\",\"ocuptec\",\"transporte\",\"semanas\"],\"GraficosConhecidos\":[\"cartoes\",\"situacao\",\"ocupbu\",\"ocuptec\",\"semanas\",\"meses\",\"classificacao\",\"clientes\",\"docs\",\"transporte\"]}");
+        Assert.Equal(new[] { "cartoes", "transporte", "semanas" }, antiga.Graficos);
         var regravada = AutoEtapas.Ler(AutoEtapas.Gravar(antiga));
-        Assert.DoesNotContain("ocuptec", regravada.Graficos);               // desmarcado continua desmarcado
+        Assert.DoesNotContain("docs", regravada.Graficos);                  // desmarcado continua desmarcado
     }
 }

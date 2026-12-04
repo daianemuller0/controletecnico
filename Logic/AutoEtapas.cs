@@ -27,8 +27,7 @@ public static class AutoEtapas
     /// <summary>Gráficos do painel gerencial (chave, rótulo).</summary>
     public static readonly (string Chave, string Rotulo)[] Graficos =
     {
-        ("cartoes", "Cartões de destaque (ocupação, dias de campo, documentos)"), ("situacao", "Situação da equipe (rosca)"),
-        ("ocupbu", "Ocupação da BU (pela BU da viagem)"), ("ocuptec", "Ocupação da equipe (% geral dos técnicos)"),
+        ("cartoes", "Cartões de destaque (ocupação da BU, ocupação da equipe, dias de campo, viagens, documentos)"), ("situacao", "Situação da equipe (rosca)"),
         ("semanas", "Ocupação da equipe por semana/mês"), ("meses", "Viagens e dias de campo por mês"), ("classificacao", "Viagens por classificação (NB, AFM, SV…)"),
         ("clientes", "Clientes com mais dias de atendimento"), ("docs", "Saúde documental"), ("transporte", "Meio de transporte"),
     };
