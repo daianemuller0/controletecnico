@@ -20,14 +20,22 @@ public sealed class Ator
     public string Nome { get; init; } = "";
     public string Papel { get; init; } = Roles.Consulta;
     public string TecnicoId { get; init; } = "";
-    /// <summary>BUs que enxerga (vazio = todas).</summary>
+    /// <summary>BUs da pessoa: as que ela altera (vazio = todas). Além delas, todos enxergam a HSA (Brasil).</summary>
     public IReadOnlyCollection<string> Bus { get; init; } = Array.Empty<string>();
     /// <summary>Idioma escolhido (pt | es).</summary>
     public string Idioma { get; init; } = "pt";
     public bool VeTodasBus => Bus.Count == 0;
-    public bool VeBu(string? bu) => VeTodasBus || Bus.Contains(string.IsNullOrWhiteSpace(bu) ? Vocab.BuPadrao : bu);
+    private static string Bu(string? bu) => string.IsNullOrWhiteSpace(bu) ? Vocab.BuPadrao : bu;
+    /// <summary>Altera dados desta BU (viagens, técnicos, agenda): só as BUs da pessoa.</summary>
+    public bool EditaBu(string? bu) => VeTodasBus || Bus.Contains(Bu(bu));
+    /// <summary>Enxerga esta BU: as da pessoa e, para todos, a HSA (as logins da HCHL e da HPU veem tudo do Brasil).</summary>
+    public bool VeBu(string? bu) => EditaBu(bu) || Bu(bu) == Vocab.BuPadrao;
     public bool VeViagemBu(Viagem? v) => v is not null && VeBu(Vocab.BuDe(v));
     public bool VeTecnicoBu(Tecnico? t) => t is not null && VeBu(Vocab.BuDe(t));
+    public bool EditaViagemBu(Viagem? v) => v is not null && EditaBu(Vocab.BuDe(v));
+    public bool EditaTecnicoBu(Tecnico? t) => t is not null && EditaBu(Vocab.BuDe(t));
+    /// <summary>BUs que a pessoa altera (todas, quando não tem restrição), na ordem HSA, HCHL, HPU.</summary>
+    public List<string> BusEditaveis() => Vocab.Bus.Select(b => b.Cod).Where(EditaBu).ToList();
     public static IReadOnlyCollection<string> LerBus(string? csv) =>
         (csv ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(Vocab.BuValida).Distinct().ToArray();
 

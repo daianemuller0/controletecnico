@@ -848,3 +848,23 @@ body.apresentacao .gp-cl-l { font-size: 18px; grid-template-columns: minmax(160p
 .gp-auto .gp-leg strong, body.apresentacao .gp-leg strong { font-size: 1.2em; font-weight: 800; color: #0f1f36; }
 .gp-auto .gp-leg .gp-leg-p, body.apresentacao .gp-leg .gp-leg-p { font-weight: 700; color: #4a5a70; }
 .gp-auto .gp-leg li { white-space: nowrap; }
+
+/* ---- BU: autorização da HSA, filtro da agenda, ocupação por técnico / por BU ---- */
+.tag.aviso { background: var(--warn-bg); color: #7a4f10; }
+.tag.erro { background: #fdecea; color: #a12d22; }
+.tab-n.alerta { background: #c0392b; color: #fff; }
+.aut-hsa-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.aut-hsa-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.aut-hsa-acoes .field { flex: 1; min-width: 220px; }
+.aut-hsa-erro { color: #a12d22; font-weight: 600; margin-top: 4px; }
+.ag-bu { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-right: 8px; margin-right: 4px; border-right: 1px solid #e3e9f0; }
+.bu-padrao { margin-left: 4px; color: #d9a400; font-size: 11px; }
+.chip.active .bu-padrao { color: #ffd65a; }
+.gp-ot-lista { columns: 2; column-gap: 26px; }
+.gp-ot { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) 42px; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; break-inside: avoid; }
+.gp-ot-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gp-ot-n .bu-tag { margin-left: 6px; font-size: 10px; }
+.gp-ot-t { height: 8px; background: #e8edf3; border-radius: 5px; overflow: hidden; } .gp-ot-t span { display: block; height: 100%; border-radius: 5px; }
+.gp-ot-v { text-align: right; font-variant-numeric: tabular-nums; }
+.gp-auto .gp-ot-lista { columns: 3; flex: 1; min-height: 0; overflow: hidden; } .gp-auto .gp-ot { font-size: 14px; padding: 2px 0; } .gp-auto .gp-ot-t { height: 10px; }
+.auto-bu { display: inline-block; margin-left: 14px; padding: 2px 14px; border-radius: 999px; background: var(--c, #0f766e); color: #fff; font-size: .62em; vertical-align: middle; letter-spacing: .02em; }
+@media (max-width: 1100px) { .gp-ot-lista { columns: 1; } }

@@ -46,6 +46,8 @@ public sealed class Sessao
         public bool MostraProv { get; set; } = true;
         public bool MostraLivres { get; set; } = true;
         public bool SoConflito { get; set; }
+        /// <summary>BUs escolhidas no filtro (null = ainda não escolheu: vale a BU padrão do usuário).</summary>
+        public List<string>? BuSel { get; set; }
     }
 
     /// <summary>Filtros do Planner: continuam valendo ao abrir um projeto e voltar.</summary>

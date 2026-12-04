@@ -37,6 +37,8 @@ else
         </div>
     }
 </div>
+@if (!_novo && !_ator.EditaViagemBu(_v) && _ator.Pode(Perm.EditarViagens)) { <div class="alert-box alert-info">@Icons.Svg("eye")<div>@L.F("Viagem da BU {0}: você pode consultar, mas só quem é da {0} altera.", Vocab.BuDe(_v))</div></div> }
+<AutorizacaoHsa Viagem="@_v" Ator="@_ator" Snap="@_snap" Selecionados="@_tecs" OnRespondido="Carregar" />
 @if (_v.Status == Vocab.ViagemCancelada) { <div class="alert-box alert-erro">@Icons.Svg("x")<div><strong>@L["Cancelada:"]</strong> @L["saiu da agenda e do mapa e não bloqueia a disponibilidade."]</div></div> }
 @if (_erros is { Count: > 0 }) { <div class="alert-box alert-erro" role="alert">@Icons.Svg("alert")<div>@foreach (var e in _erros) { <div>@L[e]</div> }</div></div> }
 
@@ -53,7 +55,7 @@ else
 
     <div class="panel">
         <div class="form-grid">
-            <label class="fld">@L["BU de origem"] *<select value="@_v.BU" @onchange="@(e => _v.BU = e.Value?.ToString() ?? "")"><option value="">@L["— selecione —"]</option>@foreach (var b in Vocab.Bus.Where(b => _ator.VeBu(b.Cod) || b.Cod == _v.BU)) { <option value="@b.Cod">@L[b.Nome]</option> }</select></label>
+            <label class="fld">@L["BU de origem"] *<select value="@_v.BU" @onchange="@(e => _v.BU = e.Value?.ToString() ?? "")"><option value="">@L["— selecione —"]</option>@foreach (var b in Vocab.Bus.Where(b => _ator.EditaBu(b.Cod) || b.Cod == _v.BU)) { <option value="@b.Cod">@L[b.Nome]</option> }</select></label>
             <label class="fld">@L["Nº do projeto"] *<CampoLista Value="@_v.Projeto" ValueChanged="@((string x) => { _v.Projeto = x; })" Opcoes="@Ui.ProjetosUsados(_snap)" Placeholder="@L["Ex.: 4500123456"]" /></label>
             <label class="fld">@L["Classificação"] <span class="hint">@L["escolha ou digite outra"]</span><CampoLista Value="@_v.Classificacao" ValueChanged="@((string x) => { _v.Classificacao = x; })" Opcoes="@Svc.Classificacoes()" Placeholder="@L["NB, AFM, SV, Visita comercial…"]" /></label>
             <div class="fld full"><span>@L["Equipamentos"] <span class="hint">@L["um ou mais"]</span></span><CampoEquipamentos Value="@_v.Equipamentos" ValueChanged="@((string x) => { _v.Equipamentos = x; })" Sugestoes="@Ui.EquipamentosUsados(_snap)" Disabled="@(!_pode)" /></div>
@@ -247,7 +249,7 @@ else
             var simples = trs.All(t => t.Tipo != Vocab.TrechoEntre && paraTodos(t.TecnicoIds))
                           && ats.All(a => paraTodos(a.TecnicoIds) && (a.PlantaId == v.PlantaId || v.PlantaId == "")) && ats.GroupBy(a => a.Bloco).All(g => g.Select(a => a.ServicoId).Distinct().Count() <= 1);
             if (!simples) { Nav.NavigateTo($"/viagens/{Id}/avancado", replace: true); return; }
-            _ok = true; _v = v.Copia<Viagem>(); _tecs = Ui.Ids(v.TecnicoIds).ToHashSet(); _nNotas = ContarNotas(); _nFb = ContarFeedbacks(); _participa = Svc.PodeParticipar(_ator, v);
+            _ok = true; _pode = _pode && _ator.EditaViagemBu(v); _v = v.Copia<Viagem>(); _tecs = Ui.Ids(v.TecnicoIds).ToHashSet(); _nNotas = ContarNotas(); _nFb = ContarFeedbacks(); _participa = Svc.PodeParticipar(_ator, v);
             if (EmailQuery == true && !_emailAberto) { _email = true; _emailAberto = true; }
             AtualizarPlanta();
             // a primeira ida e a última volta são os deslocamentos principais; o que sobrar são translados no meio da viagem
@@ -532,7 +534,7 @@ else
             if (status is not null) _v.Status = status;
             var (v, tr, at) = Montar();
             var salvo = Svc.SalvarViagem(_ator, v, tr, at);
-            Sessao.Avisar(status == Vocab.ViagemConfirmada ? L["Viagem confirmada."] : L["Viagem salva."]);
+            Sessao.Avisar(salvo.AutHsa == "pendente" ? L["Viagem salva como rascunho: aguardando a autorização da HSA para os técnicos do Brasil."] : status == Vocab.ViagemConfirmada ? L["Viagem confirmada."] : L["Viagem salva."], salvo.AutHsa == "pendente");
             if (_novo) { await GravarPendentes(salvo.Id); Nav.NavigateTo($"/viagens/{salvo.Id}" + (abrirEmail ? "?email=true" : "")); }
             else { Id = salvo.Id; Carregar(); }
         }

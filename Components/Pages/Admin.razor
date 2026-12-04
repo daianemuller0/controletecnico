@@ -222,8 +222,10 @@ else if (_aba == "demo" && false)       // aba "Dados" oculta para todos
             <label class="fld chk"><input type="checkbox" @bind="_u.EquipeControle" />@L["Equipe de controle de viagens"] <span class="hint">@(L["pode ser responsável por viagens e tem \"Minhas viagens\""])</span></label>
             <label class="fld">@L["Técnico vinculado"] <span class="hint">@L["obrigatório para o perfil Técnico"]</span><select @bind="_u.TecnicoId"><option value="">—</option>@foreach (var t in Db.Tecnicos.Todos().OrderBy(t => t.Nome)) {<option value="@t.Id">@t.Nome</option>}</select></label>
             <label class="fld full">@(_novoU ? L["Senha (mín. 8 caracteres)"] : L["Nova senha (deixe vazio para manter)"])<input type="password" @bind="_senha" autocomplete="new-password" /></label>
-            <div class="fld full"><span>@L["BUs que acessa"] <span class="hint">@L["nenhuma marcada = todas"]</span></span>
+            <div class="fld full"><span>@L["BUs da pessoa"] <span class="hint">@L["nenhuma marcada = todas. Altera só as BUs marcadas; todos enxergam a HSA (Brasil)."]</span></span>
                 <div class="chk-grid">@foreach (var b in Vocab.Bus) { <label class="chk-inline"><input type="checkbox" checked="@Ator.LerBus(_u.Bus).Contains(b.Cod)" @onchange="@(e => AlternarBu(b.Cod, (bool)e.Value!))" />@L[b.Nome]</label> }</div></div>
+            <label class="fld">@L["BU padrão na agenda"] <span class="hint">@L["a agenda abre nesta BU; as outras ficam a um clique"]</span><select @bind="_u.BuPadrao"><option value="">@L["Todas"]</option>@foreach (var b in Vocab.Bus) { <option value="@b.Cod">@L[b.Nome]</option> }</select></label>
+            <label class="fld chk"><input type="checkbox" @bind="_u.AutorizaHsa" />@L["Administradora da HSA"] <span class="hint">@L["autoriza o uso de técnicos da HSA em viagens da HCHL e da HPU"]</span></label>
             <label class="fld">@L["Idioma do sistema"]<select @bind="_u.Idioma"><option value="pt">Português</option><option value="es">Español</option></select></label>
             <label class="fld chk"><input type="checkbox" @bind="_u.Ativo" />@L["Usuário ativo"]</label>
         </div>

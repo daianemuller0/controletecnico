@@ -10,8 +10,8 @@ public sealed partial class Servicos
     private void ExigirTecnicoBu(Ator ator, string? tecnicoId)
     {
         if (ator.VeTodasBus || string.IsNullOrEmpty(tecnicoId)) return;
-        if (Db.Tecnicos.Obter(tecnicoId) is { } t && !ator.VeTecnicoBu(t))
-            throw new UnauthorizedAccessException($"Este técnico é da BU {Vocab.BuDe(t)}, que você não acessa.");
+        if (Db.Tecnicos.Obter(tecnicoId) is { } t && !ator.EditaTecnicoBu(t))
+            throw new UnauthorizedAccessException($"Este técnico é da BU {Vocab.BuDe(t)}: você pode consultar, mas não alterar a ficha nem a agenda dele.");
     }
 
     public Tecnico SalvarTecnico(Ator ator, Tecnico t)
@@ -21,7 +21,7 @@ public sealed partial class Servicos
         t.BU = (t.BU ?? "").Trim().ToUpperInvariant();
         if (t.BU == "") t.BU = !string.IsNullOrEmpty(t.Id) && Db.Tecnicos.Obter(t.Id) is { } antes ? Vocab.BuDe(antes) : ator.Bus.Count == 1 ? ator.Bus.First() : Vocab.BuPadrao;
         if (!Vocab.BuValida(t.BU)) throw new ValidacaoException("Selecione a BU do técnico (HSA, HCHL ou HPU).");
-        if (!ator.VeBu(t.BU)) throw new UnauthorizedAccessException($"Você não tem acesso à BU {t.BU}.");
+        if (!ator.EditaBu(t.BU)) throw new UnauthorizedAccessException($"Você não cadastra técnicos da BU {t.BU}.");
         var erros = new List<string>();
         if (string.IsNullOrWhiteSpace(t.Nome)) erros.Add("Informe o nome do técnico.");
         if (!Tempo.FusoValido(t.FusoHorario)) erros.Add("Fuso horário inválido.");
@@ -472,7 +472,7 @@ public sealed partial class Servicos
             case "viagem":
                 ator.Exigir(Perm.EditarViagens);
                 if (!Db.Viagens.Existe(donoId)) throw new ValidacaoException("Viagem não encontrada.");
-                if (!ator.VeViagemBu(Db.Viagens.Obter(donoId))) throw new UnauthorizedAccessException("Esta viagem é de uma BU que você não acessa.");
+                if (!ator.EditaViagemBu(Db.Viagens.Obter(donoId))) throw new UnauthorizedAccessException("Esta viagem é de outra BU: você pode consultar, mas não alterar.");
                 break;
             case "feedback":        // feedback do serviço: técnico escalado ou quem edita viagens; só no feedback de quem escreveu (ou admin)
                 var fb = Db.FeedbacksViagem.Obter(donoId) ?? throw new ValidacaoException("Feedback não encontrado.");
@@ -499,7 +499,7 @@ public sealed partial class Servicos
             ator.Exigir(Perm.EditarDocs, d?.TecnicoId);
             if (d is not null && !d.Atual) throw new ValidacaoException("Anexos de versões anteriores são histórico e não podem ser removidos.");
         }
-        else if (a.DonoTipo == "viagem") { ator.Exigir(Perm.EditarViagens); if (!ator.VeViagemBu(Db.Viagens.Obter(a.DonoId))) throw new UnauthorizedAccessException("Esta viagem é de uma BU que você não acessa."); }
+        else if (a.DonoTipo == "viagem") { ator.Exigir(Perm.EditarViagens); if (!ator.EditaViagemBu(Db.Viagens.Obter(a.DonoId))) throw new UnauthorizedAccessException("Esta viagem é de outra BU: você pode consultar, mas não alterar."); }
         else if (a.DonoTipo == "feedback")
         {
             var fb = Db.FeedbacksViagem.Obter(a.DonoId); var vfb = fb is null ? null : Db.Viagens.Obter(fb.ViagemId);
@@ -523,12 +523,12 @@ public sealed partial class Servicos
                 return d is not null && ator.Pode(Perm.VerDocsConteudo, d.TecnicoId);
             case "viagem":
                 var v = Db.Viagens.Obter(a.DonoId);
-                if (!ator.VeViagemBu(v)) return false;
+                if (!EnxergaViagemBu(ator, v)) return false;
                 if (ator.Pode(Perm.VerAnexosViagem)) return true;
                 return v is not null && ator.Papel == Roles.Tecnico && Snapshot.Ids(v.TecnicoIds).Contains(ator.TecnicoId);
             case "feedback":
                 var fb = Db.FeedbacksViagem.Obter(a.DonoId); var vfb = fb is null ? null : Db.Viagens.Obter(fb.ViagemId);
-                if (vfb is null || !ator.VeViagemBu(vfb)) return false;
+                if (vfb is null || !EnxergaViagemBu(ator, vfb)) return false;
                 if (ator.Pode(Perm.VerAnexosViagem)) return true;
                 return ator.Papel == Roles.Tecnico && Snapshot.Ids(vfb.TecnicoIds).Contains(ator.TecnicoId);
             case "tecnico":
@@ -560,6 +560,9 @@ public sealed partial class Servicos
             Db.Usuarios.Onde(x => x.Papel == Roles.Admin && x.Ativo && x.Id != u.Id).Count == 0)
             erros.Add("Deve existir ao menos um administrador ativo.");
         u.Bus = string.Join(",", Ator.LerBus(u.Bus));
+        u.BuPadrao = Vocab.BuValida((u.BuPadrao ?? "").Trim().ToUpperInvariant()) ? u.BuPadrao!.Trim().ToUpperInvariant() : "";
+        if (u.AutorizaHsa && (u.Papel is Roles.Tecnico or Roles.Consulta || !(string.IsNullOrEmpty(u.Bus) || Ator.LerBus(u.Bus).Contains(Vocab.BuPadrao))))
+            erros.Add("Quem autoriza os técnicos da HSA precisa ser da HSA e ter um perfil que edite viagens.");
         u.Idioma = u.Idioma is "es" ? "es" : "pt";
         if (erros.Count > 0) throw new ValidacaoException(erros);
         if (existente is not null) { u.Hash = existente.Hash; u.Salt = existente.Salt; }
@@ -613,6 +616,20 @@ public sealed partial class Servicos
         (u.Hash, u.Salt) = HashSenha(nova);
         Db.Usuarios.Salvar(u, ator.Login);
         Auditar(ator, "usuario.senha", "usuario", u.Id, "Senha alterada pelo próprio usuário");
+    }
+
+    /// <summary>BU com que a agenda da pessoa abre (vazio = todas).</summary>
+    public string BuPadrao(Ator ator) => Db.Usuarios.Obter(ator.Login)?.BuPadrao is { Length: > 0 } b && Vocab.BuValida(b) && ator.VeBu(b) ? b : "";
+
+    /// <summary>A própria pessoa escolhe a BU padrão da agenda (vazio = todas).</summary>
+    public void DefinirBuPadrao(Ator ator, string? bu)
+    {
+        bu = (bu ?? "").Trim().ToUpperInvariant();
+        if (bu != "" && (!Vocab.BuValida(bu) || !ator.VeBu(bu))) throw new ValidacaoException("BU inválida.");
+        var u = Db.Usuarios.Obter(ator.Login) ?? throw new ValidacaoException("Usuário não encontrado.");
+        if (u.BuPadrao == bu) return;
+        u.BuPadrao = bu; Db.Usuarios.Salvar(u, ator.Login);
+        Auditar(ator, "usuario.bupadrao", "usuario", u.Id, $"BU padrão da agenda: {(bu == "" ? "todas" : bu)}");
     }
 
     /// <summary>Recarrega os dados fictícios (apaga os operacionais e semeia de novo).</summary>

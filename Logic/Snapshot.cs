@@ -96,7 +96,7 @@ public sealed class Snapshot
         };
     }
 
-    /// <summary>Só as viagens das BUs que a pessoa enxerga (com seus trechos e atendimentos). Atendimentos avulsos,
+    /// <summary>Só as viagens das BUs que a pessoa enxerga (com seus trechos e atendimentos). Todos enxergam a HSA (Brasil). Atendimentos avulsos,
     /// técnicos, plantas e indisponibilidades continuam visíveis: são recursos compartilhados entre as BUs.</summary>
     public Snapshot ParaAtor(Ator a)
     {
@@ -107,7 +107,9 @@ public sealed class Snapshot
         c.Indisp = Indisp.Where(i => c.Tecnicos.ContainsKey(i.TecnicoId)).ToList();
         c.Confirmacoes = Confirmacoes.Where(x => c.Tecnicos.ContainsKey(x.TecnicoId)).ToList();
         c.Documentos = Documentos.Where(d => c.Tecnicos.ContainsKey(d.TecnicoId)).ToList();
-        c.Viagens = Viagens.Values.Where(a.VeViagemBu).ToDictionary(v => v.Id);
+        // viagens das BUs que a pessoa enxerga e também as de outra BU que levam um técnico que ela enxerga
+        // (a agenda do técnico precisa mostrar tudo o que ele tem, para não marcar duas coisas ao mesmo tempo)
+        c.Viagens = Viagens.Values.Where(v => a.VeViagemBu(v) || Ids(v.TecnicoIds).Any(c.Tecnicos.ContainsKey)).ToDictionary(v => v.Id);
         c.Trechos = Trechos.Where(t => c.Viagens.ContainsKey(t.ViagemId)).ToList();
         c.Atendimentos = Atendimentos.Where(x => string.IsNullOrEmpty(x.ViagemId) || c.Viagens.ContainsKey(x.ViagemId)).ToList();
         return c;

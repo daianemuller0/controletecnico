@@ -1669,9 +1669,12 @@ public class BuTests
 
         var chile = new Ator { Login = "cl", Nome = "Chile", Papel = Roles.Controladoria, Bus = new[] { "HCHL" } };
         var snap = a.Svc.Foto(chile);
-        Assert.Equal(new[] { cl.Id }, snap.Viagens.Keys.ToArray());
-        Assert.All(snap.Atendimentos.Where(x => x.ViagemId != ""), x => Assert.Equal(cl.Id, x.ViagemId));
-        Assert.Equal(4, a.Svc.Foto(a.Gestao).Viagens.Count);                        // sem BU no login = todas
+        // o Chile vê as viagens dele e tudo do Brasil (HSA); a do Peru aparece só porque leva um técnico da HSA
+        Assert.Equal(new[] { br.Id, cl.Id, pe.Id, antiga.Id }.OrderBy(x => x), snap.Viagens.Keys.OrderBy(x => x));
+        var t2 = a.Svc.SalvarTecnico(a.Gestao, new Tecnico { Nome = "Técnico Peru", BU = "HPU", Cidade = "Lima" });
+        var soPeru = a.Svc.SalvarViagem(a.Gestao, new Viagem { Projeto = "PP", BU = "HPU", Status = Vocab.ViagemRascunho, TecnicoIds = t2.Id, PlantaId = p.Id }, new(), new());
+        Assert.False(a.Svc.Foto(chile).Viagens.ContainsKey(soPeru.Id));                 // viagem só do Peru: o Chile não vê
+        Assert.Equal(5, a.Svc.Foto(a.Gestao).Viagens.Count);                        // sem BU no login = todas
         // não grava viagem de outra BU nem cria nela
         Assert.Throws<UnauthorizedAccessException>(() => a.Svc.AlterarStatusViagem(chile, br.Id, Vocab.ViagemPlanejada));
         Assert.Throws<UnauthorizedAccessException>(() => Nova(chile, "HPU"));
@@ -1711,13 +1714,15 @@ public class BuTecnicoTests
         Assert.Equal("HSA", a.Db.Tecnicos.Obter(br.Id)!.BU);                  // sem BU: HSA
         var chile = new Ator { Login = "cl", Nome = "Chile", Papel = Roles.Gestao, Bus = new[] { "HCHL" } };
         var snap = a.Svc.Foto(chile);
-        Assert.Equal(new[] { cl.Id }, snap.Tecnicos.Keys.ToArray());
-        // viagem da BU Chile com técnico do Brasil emprestado: o nome aparece, a posição dele não
+        Assert.Equal(new[] { br.Id, cl.Id }.OrderBy(x => x), snap.Tecnicos.Keys.OrderBy(x => x));      // o Chile vê tudo do Brasil
+        var peru = new Ator { Login = "pe", Nome = "Peru", Papel = Roles.Gestao, Bus = new[] { "HPU" } };
+        Assert.Equal(new[] { br.Id }, a.Svc.Foto(peru).Tecnicos.Keys.ToArray());                         // e o Peru não vê o Chile
+        // viagem da BU Chile com técnico do Brasil emprestado
         var v = a.Svc.SalvarViagem(a.Gestao, new Viagem { Projeto = "P1", BU = "HCHL", Status = Vocab.ViagemRascunho, TecnicoIds = br.Id + "," + cl.Id, PlantaId = p.Id }, new(),
             new() { new Atendimento { PlantaId = p.Id, IniPrev = Amb.Fut(3), FimPrev = Amb.Fut(3, 17), TecnicoIds = br.Id + "," + cl.Id } });
         snap = a.Svc.Foto(chile);
-        Assert.Equal("Técnico Brasil", snap.NomeTecnico(br.Id)); Assert.Null(snap.Tecnico(br.Id));
-        // não altera técnico de outra BU, nem cria técnico numa BU que não acessa
+        Assert.Equal("Técnico Brasil", snap.NomeTecnico(br.Id)); Assert.NotNull(snap.Tecnico(br.Id));
+        // vê, mas não altera técnico de outra BU, nem cria técnico numa BU que não acessa
         var brCopia = a.Db.Tecnicos.Obter(br.Id)!; brCopia.Obs = "x";
         Assert.Throws<UnauthorizedAccessException>(() => a.Svc.SalvarTecnico(chile, brCopia));
         Assert.Throws<UnauthorizedAccessException>(() => a.Svc.SalvarTecnico(chile, new Tecnico { Nome = "Novo", BU = "HSA" }));
@@ -2104,5 +2109,112 @@ public class CoresOcupacaoTests
         Assert.Equal(trein, ev.ChaveTipo); Assert.Equal("#12ab34", ev.Cor);
         a.Svc.SalvarTiposAgenda(a.Contr, Array.Empty<(string, string, string)>());              // volta tudo ao padrão
         a.Svc.Foto();
+    }
+}
+
+public class BuAutorizacaoHsaTests
+{
+    private static Ator Chile => new() { Login = "chile", Nome = "Chile", Papel = Roles.Controladoria, Bus = new[] { "HCHL" } };
+    private static Ator Peru => new() { Login = "peru", Nome = "Peru", Papel = Roles.Controladoria, Bus = new[] { "HPU" } };
+    private static Ator AdmHsa => new() { Login = "adm.hsa", Nome = "Adm HSA", Papel = Roles.Gestao, Bus = new[] { "HSA" } };
+
+    private static (Amb a, Tecnico br, Tecnico cl, Planta p) Base()
+    {
+        var a = new Amb(); var br = a.NovoTec("Técnico Brasil"); var p = a.NovaPlanta();
+        var cl = a.Svc.SalvarTecnico(a.Admin, new Tecnico { Nome = "Técnico Chile", Cidade = "Santiago", BU = "HCHL" });
+        a.Svc.SalvarUsuario(a.Admin, new Usuario { Id = "adm.hsa", Nome = "Adm HSA", Papel = Roles.Gestao, Bus = "HSA", AutorizaHsa = true }, "senha-forte-1");
+        return (a, br, cl, p);
+    }
+    private static Viagem Nova(Amb a, Ator quem, string bu, string tecs, string plantaId, string status = Vocab.ViagemConfirmada, int dia = 3) =>
+        a.Svc.SalvarViagem(quem, new Viagem { Projeto = "4500999", BU = bu, Status = status, TecnicoIds = tecs, PlantaId = plantaId }, new(),
+            new() { new Atendimento { PlantaId = plantaId, IniPrev = Amb.Fut(dia, 8), FimPrev = Amb.Fut(dia + 2, 17), TecnicoIds = tecs } });
+
+    [Fact]
+    public void Chile_e_Peru_veem_o_Brasil_mas_so_alteram_a_propria_BU()
+    {
+        var (a, br, cl, p) = Base(); using var _a = a;
+        var vBr = Nova(a, a.Gestao, "HSA", br.Id, p.Id);
+        var snap = a.Svc.Foto(Chile);
+        Assert.True(snap.Tecnicos.ContainsKey(br.Id)); Assert.True(snap.Tecnicos.ContainsKey(cl.Id));
+        Assert.True(snap.Viagens.ContainsKey(vBr.Id));
+        Assert.False(a.Svc.Foto(Peru).Tecnicos.ContainsKey(cl.Id));               // o Peru não vê o Chile
+        Assert.True(Chile.VeBu("HSA")); Assert.False(Chile.EditaBu("HSA")); Assert.False(Peru.VeBu("HCHL"));
+        // ver não é alterar: viagem e ficha do técnico da HSA ficam só para consulta
+        var copia = a.Db.Viagens.Obter(vBr.Id)!.Copia<Viagem>(); copia.Obs = "x";
+        Assert.Throws<UnauthorizedAccessException>(() => a.Svc.SalvarViagem(Chile, copia, new(), a.Db.Atendimentos.Onde(x => x.ViagemId == vBr.Id)));
+        Assert.Throws<UnauthorizedAccessException>(() => a.Svc.SalvarTecnico(Chile, a.Db.Tecnicos.Obter(br.Id)!));
+        Assert.Throws<UnauthorizedAccessException>(() => Nova(a, Chile, "HSA", cl.Id, p.Id));
+        Assert.True(a.Svc.VeViagem(Chile, vBr));
+    }
+
+    [Fact]
+    public void Viagem_do_Chile_com_tecnico_da_HSA_aguarda_autorizacao_e_fica_rascunho()
+    {
+        var (a, br, cl, p) = Base(); using var _a = a;
+        // só técnico do Chile: nada a autorizar
+        var v1 = Nova(a, Chile, "HCHL", cl.Id, p.Id, dia: 20);
+        Assert.Equal("", v1.AutHsa); Assert.Equal(Vocab.ViagemConfirmada, v1.Status);
+        // com técnico da HSA: pendente, rascunho (não bloqueia a agenda), guarda o status pedido
+        var v = Nova(a, Chile, "HCHL", $"{cl.Id},{br.Id}", p.Id);
+        Assert.Equal("pendente", v.AutHsa); Assert.Equal(Vocab.ViagemRascunho, v.Status); Assert.Equal(Vocab.ViagemConfirmada, v.AutHsaStatusPedido);
+        Assert.Contains(a.Svc.AutorizacoesPendentes(), x => x.Id == v.Id);
+        Assert.Contains(a.Db.Auditorias.Todos(), x => x.Acao == "viagem.autorizacao.pedir" && x.Resumo.Contains("Técnico Brasil"));
+        // a HSA (só HSA) enxerga a viagem do Chile porque leva um técnico dela
+        Assert.True(a.Svc.Foto(AdmHsa).Viagens.ContainsKey(v.Id));
+        // só a administradora da HSA responde
+        Assert.False(a.Svc.PodeAutorizarHsa(Chile)); Assert.False(a.Svc.PodeAutorizarHsa(a.Admin)); Assert.True(a.Svc.PodeAutorizarHsa(AdmHsa));
+        Assert.Throws<UnauthorizedAccessException>(() => a.Svc.ResponderAutorizacaoHsa(Chile, v.Id, true, null));
+        Assert.Throws<ValidacaoException>(() => a.Svc.ResponderAutorizacaoHsa(AdmHsa, v.Id, false, ""));     // recusa pede motivo
+        a.Svc.ResponderAutorizacaoHsa(AdmHsa, v.Id, true, null);
+        var ok = a.Db.Viagens.Obter(v.Id)!;
+        Assert.Equal("autorizada", ok.AutHsa); Assert.Equal(Vocab.ViagemConfirmada, ok.Status); Assert.Equal(br.Id, ok.AutHsaTecnicos);
+        Assert.Empty(a.Svc.AutorizacoesPendentes());
+        // salvar de novo pelo Chile não pede outra vez; trocar por outro técnico da HSA pede
+        var copia = ok.Copia<Viagem>(); copia.AutHsa = ""; copia.Obs = "ajuste";
+        Assert.Equal("autorizada", a.Svc.SalvarViagem(Chile, copia, new(), a.Db.Atendimentos.Onde(x => x.ViagemId == v.Id)).AutHsa);
+        var br2 = a.NovoTec("Outro Brasil");
+        copia = a.Db.Viagens.Obter(v.Id)!.Copia<Viagem>(); copia.TecnicoIds = $"{cl.Id},{br.Id},{br2.Id}";
+        var v2 = a.Svc.SalvarViagem(Chile, copia, new(), a.Db.Atendimentos.Onde(x => x.ViagemId == v.Id));
+        Assert.Equal("pendente", v2.AutHsa); Assert.Equal(Vocab.ViagemRascunho, v2.Status);
+        // recusa: continua rascunho, com o motivo
+        a.Svc.ResponderAutorizacaoHsa(AdmHsa, v.Id, false, "Técnico em férias");
+        var rec = a.Db.Viagens.Obter(v.Id)!;
+        Assert.Equal("recusada", rec.AutHsa); Assert.Equal(Vocab.ViagemRascunho, rec.Status); Assert.Equal("Técnico em férias", rec.AutHsaMotivo);
+        // tirar o técnico recusado volta a valer a autorização anterior
+        copia = rec.Copia<Viagem>(); copia.TecnicoIds = $"{cl.Id},{br.Id}";
+        Assert.Equal("autorizada", a.Svc.SalvarViagem(Chile, copia, new(), a.Db.Atendimentos.Onde(x => x.ViagemId == v.Id)).AutHsa);
+    }
+
+    [Fact]
+    public void Quem_e_da_HSA_escala_os_proprios_tecnicos_sem_pedir_e_sem_marcadas_o_admin_autoriza()
+    {
+        var a = new Amb(); using var _a = a; var br = a.NovoTec("Técnico Brasil"); var p = a.NovaPlanta();
+        var v = Nova(a, a.Gestao, "HCHL", br.Id, p.Id);           // gestão sem restrição de BU
+        Assert.Equal("", v.AutHsa); Assert.Equal(Vocab.ViagemConfirmada, v.Status);
+        Assert.True(a.Svc.PodeAutorizarHsa(a.Admin)); Assert.False(a.Svc.PodeAutorizarHsa(a.Gestao));
+        Assert.Throws<ValidacaoException>(() => a.Svc.SalvarUsuario(a.Admin, new Usuario { Id = "cl", Nome = "Cl", Papel = Roles.Gestao, Bus = "HCHL", AutorizaHsa = true }, "senha-forte-1"));
+    }
+
+    [Fact]
+    public void BU_padrao_da_agenda_e_por_usuario()
+    {
+        var a = new Amb(); using var _a = a;
+        a.Svc.SalvarUsuario(a.Admin, new Usuario { Id = "chile", Nome = "Chile", Papel = Roles.Controladoria, Bus = "HCHL", BuPadrao = "HCHL" }, "senha-forte-1");
+        Assert.Equal("HCHL", a.Svc.BuPadrao(Chile));
+        a.Svc.DefinirBuPadrao(Chile, "HSA");
+        Assert.Equal("HSA", a.Svc.BuPadrao(Chile));
+        Assert.Throws<ValidacaoException>(() => a.Svc.DefinirBuPadrao(Chile, "HPU"));        // o Chile não enxerga o Peru
+        a.Svc.DefinirBuPadrao(Chile, "");
+        Assert.Equal("", a.Svc.BuPadrao(Chile));
+    }
+
+    [Fact]
+    public void Apresentacao_gravada_antes_ganha_os_graficos_novos_de_ocupacao()
+    {
+        var antiga = AutoEtapas.Ler("{\"Graficos\":[\"cartoes\",\"semanas\"]}");
+        Assert.Contains("ocuptec", antiga.Graficos); Assert.Contains("ocupbu", antiga.Graficos); Assert.DoesNotContain("docs", antiga.Graficos);
+        antiga.Graficos.Remove("ocuptec");
+        var regravada = AutoEtapas.Ler(AutoEtapas.Gravar(antiga));
+        Assert.DoesNotContain("ocuptec", regravada.Graficos);               // desmarcado continua desmarcado
     }
 }

@@ -114,6 +114,18 @@ public class Viagem : Entity
     public string Projeto { get; set; } = "";
     /// <summary>BU de origem da viagem: HSA (Brasil), HCHL (Chile) ou HPU (Peru). Vazia (viagens antigas) = HSA.</summary>
     public string BU { get; set; } = "";
+    /// <summary>Autorização da HSA para usar técnicos da HSA numa viagem lançada por quem não é da HSA:
+    /// "" (não precisa) | pendente | autorizada | recusada. Enquanto pendente, a viagem fica como rascunho.</summary>
+    public string AutHsa { get; set; } = "";
+    /// <summary>Técnicos da HSA já autorizados nesta viagem (csv). Incluir outro pede nova autorização.</summary>
+    public string AutHsaTecnicos { get; set; } = "";
+    /// <summary>Status que a pessoa queria dar à viagem (aplicado quando a HSA autoriza).</summary>
+    public string AutHsaStatusPedido { get; set; } = "";
+    public string AutHsaSolicitadoPor { get; set; } = "";
+    public DateTime? AutHsaSolicitadoEm { get; set; }
+    public string AutHsaPor { get; set; } = "";
+    public DateTime? AutHsaEm { get; set; }
+    public string AutHsaMotivo { get; set; } = "";
     /// <summary>Classificação da viagem: NB, AFM, SV, Visita comercial, Visita técnica ou outra digitada (que passa a ser sugerida).</summary>
     public string Classificacao { get; set; } = "";
     /// <summary>Equipamentos atendidos, um por linha.</summary>
@@ -348,4 +360,8 @@ public class Usuario : Entity
     public string Bus { get; set; } = "";
     /// <summary>Idioma do sistema para o usuário: pt (padrão) ou es.</summary>
     public string Idioma { get; set; } = "";
+    /// <summary>BU que a agenda abre filtrada (vazio = todas). A pessoa troca na agenda quando quiser.</summary>
+    public string BuPadrao { get; set; } = "";
+    /// <summary>Administradora da HSA: autoriza o uso de técnicos da HSA em viagens das outras BUs (HCHL, HPU).</summary>
+    public bool AutorizaHsa { get; set; }
 }

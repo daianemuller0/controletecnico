@@ -28,9 +28,13 @@ public static class AutoEtapas
     public static readonly (string Chave, string Rotulo)[] Graficos =
     {
         ("cartoes", "Cartões de destaque (ocupação, dias de campo, documentos)"), ("situacao", "Situação da equipe (rosca)"),
+        ("ocupbu", "Ocupação da BU (HSA, HCHL, HPU)"), ("ocuptec", "Ocupação por técnico"),
         ("semanas", "Ocupação das próximas 8 semanas"), ("meses", "Viagens e dias de campo por mês"), ("classificacao", "Viagens por classificação (NB, AFM, SV…)"),
         ("clientes", "Clientes com mais dias de atendimento"), ("docs", "Saúde documental"), ("transporte", "Meio de transporte"),
     };
+
+    /// <summary>Gráficos da primeira versão (configurações gravadas sem GraficosConhecidos).</summary>
+    private static readonly string[] GraficosOriginais = { "cartoes", "situacao", "semanas", "meses", "classificacao", "clientes", "docs", "transporte" };
 
     public static readonly (string Chave, string Rotulo)[] VistasAgenda = { ("30", "Próximos 30 dias"), ("mes", "Visão do mês") };
 
@@ -39,6 +43,8 @@ public static class AutoEtapas
         /// <summary>Etapas que aparecem, NA ORDEM em que aparecem.</summary>
         public List<string> Etapas { get; set; } = Todas.Select(e => e.Chave).ToList();
         public List<string> Graficos { get; set; } = AutoEtapas.Graficos.Select(g => g.Chave).ToList();
+        /// <summary>Gráficos que existiam quando a configuração foi gravada: um gráfico novo entra marcado na apresentação.</summary>
+        public List<string>? GraficosConhecidos { get; set; }
         public List<string> Vistas { get; set; } = VistasAgenda.Select(v => v.Chave).ToList();
         /// <summary>lenta | normal | rapida</summary>
         public string Velocidade { get; set; } = "normal";
@@ -47,7 +53,11 @@ public static class AutoEtapas
         public Cfg Normalizar()
         {
             Etapas = (Etapas ?? new()).Where(c => Todas.Any(e => e.Chave == c)).Distinct().ToList();
-            Graficos = (Graficos ?? new()).Where(c => AutoEtapas.Graficos.Any(g => g.Chave == c)).Distinct().ToList();
+            // configuração gravada antes de um gráfico existir: o gráfico novo aparece (a pessoa desmarca se não quiser)
+            var conhecidos = GraficosConhecidos ?? GraficosOriginais.ToList();
+            Graficos = (Graficos ?? new()).Concat(AutoEtapas.Graficos.Select(g => g.Chave).Where(c => !conhecidos.Contains(c)))
+                .Where(c => AutoEtapas.Graficos.Any(g => g.Chave == c)).Distinct().ToList();
+            GraficosConhecidos = AutoEtapas.Graficos.Select(g => g.Chave).ToList();
             Vistas = (Vistas ?? new()).Where(c => VistasAgenda.Any(v => v.Chave == c)).Distinct().ToList();
             if (Velocidade is not ("lenta" or "normal" or "rapida")) Velocidade = "normal";
             return this;

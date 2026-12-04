@@ -1,0 +1,100 @@
+@inject Servicos Svc
+@inject Sessao Sessao
+@* Autorização da HSA: quem não é da HSA e escala um técnico da HSA numa viagem precisa da autorização da administradora da HSA.
+   Mostra o aviso antes de salvar, a situação do pedido e, para a administradora, os botões Autorizar / Recusar. *@
+
+@{ var pendentesSel = PendentesNaSelecao(); }
+@if (Viagem.AutHsa == "pendente")
+{
+    <div class="alert-box alert-aviso aut-hsa" role="status">
+        @Icons.Svg("lock")
+        <div class="aut-hsa-txt">
+            <strong>@L["Aguardando autorização da HSA"]</strong>
+            <div>@L.F("Técnico(s) da HSA: {0}.", NomesHsa(soPendentes: true)) @L["Enquanto isso a viagem fica como rascunho e não bloqueia a agenda do técnico."]</div>
+            @if (!string.IsNullOrEmpty(Viagem.AutHsaSolicitadoPor)) { <div class="muted sm">@L.F("Pedido por {0}", Viagem.AutHsaSolicitadoPor)@if (Viagem.AutHsaSolicitadoEm is { } em) {<span> · @Ui.Hora(em, null, Snap)</span>}@if (Viagem.AutHsaStatusPedido is { Length: > 0 } sp) {<span> · @L.F("status pedido: {0}", L[Vocab.Get(Vocab.StatusViagem, sp).Label])</span>}</div> }
+            @if (_podeAutorizar)
+            {
+                @if (_recusando)
+                {
+                    <div class="aut-hsa-acoes">
+                        <input class="field" placeholder="@L["Motivo da recusa"]" @bind="_motivo" @bind:event="oninput" />
+                        <button class="btn-danger-ghost sm" @onclick="() => Responder(false)">@L["Confirmar recusa"]</button>
+                        <button class="btn-ghost sm" @onclick="() => _recusando = false">@L["Voltar"]</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="aut-hsa-acoes">
+                        <button class="btn-primary sm" @onclick="() => Responder(true)">@Icons.Svg("check")@L["Autorizar"]</button>
+                        <button class="btn-danger-ghost sm" @onclick="() => { _recusando = true; _motivo = string.Empty; }">@Icons.Svg("x")@L["Recusar"]</button>
+                    </div>
+                }
+            }
+            else { <div class="muted sm">@L["A administradora da HSA recebe o pedido em Controladoria e viagens → Autorizações HSA."]</div> }
+            @if (_erros is { Count: > 0 }) { <div class="aut-hsa-erro">@foreach (var e in _erros) { <div>@L[e]</div> }</div> }
+        </div>
+    </div>
+}
+else if (Viagem.AutHsa == "recusada")
+{
+    <div class="alert-box alert-erro aut-hsa" role="status">
+        @Icons.Svg("x")
+        <div class="aut-hsa-txt">
+            <strong>@L["A HSA recusou os técnicos desta viagem"]</strong>@if (!string.IsNullOrEmpty(Viagem.AutHsaPor)) {<span> (@Viagem.AutHsaPor@if (Viagem.AutHsaEm is { } em) {<span>, @Ui.Hora(em, null, Snap)</span>})</span>}
+            @if (!string.IsNullOrEmpty(Viagem.AutHsaMotivo)) { <div>@L["Motivo:"] @Viagem.AutHsaMotivo</div> }
+            <div class="muted sm">@L["Troque os técnicos da HSA por outros ou salve a viagem de novo para pedir outra vez."]</div>
+        </div>
+    </div>
+}
+else if (Viagem.AutHsa == "autorizada" && !Ator.EditaBu(Vocab.BuPadrao))
+{
+    <div class="alert-box alert-ok aut-hsa">@Icons.Svg("check")<div>@L.F("Técnicos da HSA autorizados por {0}.", string.IsNullOrEmpty(Viagem.AutHsaPor) ? "HSA" : Viagem.AutHsaPor)@if (!string.IsNullOrEmpty(Viagem.AutHsaMotivo)) {<span> — @Viagem.AutHsaMotivo</span>}</div></div>
+}
+@if (pendentesSel.Count > 0 && Viagem.AutHsa != "pendente")
+{
+    <div class="alert-box alert-info aut-hsa">@Icons.Svg("lock")<div>@L.F("{0}: técnico(s) da HSA (Brasil). Ao salvar, o uso pede a autorização da administradora da HSA e a viagem fica como rascunho até a resposta.", string.Join(", ", pendentesSel.Select(id => Snap.NomeTecnico(id))))</div></div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Viagem Viagem { get; set; } = default!;
+    [Parameter, EditorRequired] public Ator Ator { get; set; } = default!;
+    [Parameter, EditorRequired] public Snapshot Snap { get; set; } = default!;
+    /// <summary>Técnicos escolhidos na tela (ainda não salvos), para avisar antes de salvar.</summary>
+    [Parameter] public IEnumerable<string>? Selecionados { get; set; }
+    /// <summary>Depois de autorizar/recusar: a página recarrega a viagem.</summary>
+    [Parameter] public EventCallback OnRespondido { get; set; }
+
+    private bool _podeAutorizar, _recusando; private string _motivo = ""; private List<string>? _erros;
+
+    protected override void OnParametersSet() => _podeAutorizar = !string.IsNullOrEmpty(Viagem.Id) && Svc.PodeAutorizarHsa(Ator);
+
+    private bool EhHsa(string id) => Snap.Tecnico(id) is { } t && Vocab.BuDe(t) == Vocab.BuPadrao;
+
+    /// <summary>Técnicos da HSA escolhidos que ainda vão precisar de autorização (só para quem não é da HSA).</summary>
+    private List<string> PendentesNaSelecao()
+    {
+        if (Selecionados is null || Ator.EditaBu(Vocab.BuPadrao) || !Ator.Pode(Perm.EditarViagens) || !Ator.EditaViagemBu(Viagem)) return new();
+        var ok = Snapshot.Ids(Viagem.AutHsaTecnicos).ToHashSet();
+        return Selecionados.Where(id => EhHsa(id) && !ok.Contains(id)).ToList();
+    }
+
+    private string NomesHsa(bool soPendentes)
+    {
+        var ok = Snapshot.Ids(Viagem.AutHsaTecnicos).ToHashSet();
+        var l = Snapshot.Ids(Viagem.TecnicoIds).Where(EhHsa).Where(id => !soPendentes || !ok.Contains(id)).Select(id => Snap.NomeTecnico(id)).ToList();
+        return l.Count == 0 ? "—" : string.Join(", ", l);
+    }
+
+    private async Task Responder(bool autorizar)
+    {
+        _erros = null;
+        try
+        {
+            var aviso = Svc.ResponderAutorizacaoHsa(Ator, Viagem.Id, autorizar, autorizar ? null : _motivo);
+            _recusando = false;
+            Sessao.Avisar(aviso is not null ? L[aviso] : autorizar ? L["Técnicos da HSA autorizados."] : L["Pedido recusado."], aviso is not null);
+            await OnRespondido.InvokeAsync();
+        }
+        catch (Exception ex) { _erros = Ui.Erros(ex); }
+    }
+}

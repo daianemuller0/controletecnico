@@ -12,8 +12,16 @@ mesmo design system CSS (`wwwroot/app.css` herdado + `wwwroot/tecnico.css`).
   Texto novo numa tela: envolva com `L[...]` (ou `L.F("... {0} ...", valor)`) e acrescente a tradução num desses arquivos.
   Continuam em português: dados digitados (nomes de serviços, plantas, itens da lista de verificação), o histórico de alterações gravado e o corpo dos e-mails.
 * **BU de origem** da viagem: HSA (Brasil), HCHL (Chile) ou HPU (Peru) — obrigatória ao criar. Viagens antigas sem BU contam como HSA.
-* **Acesso por BU**: no cadastro do login, marque as BUs que a pessoa enxerga (nenhuma = todas). Ela só vê e altera viagens dessas BUs
-  (lista, agenda, mapa, indicadores, ficha); técnicos, plantas e clientes são compartilhados. Os indicadores têm filtro por BU.
+* **Acesso por BU**: no cadastro do login, marque as BUs da pessoa (nenhuma = todas). Ela **altera** só viagens e técnicos dessas BUs.
+  **Todos enxergam a HSA (Brasil)**: os logins da HCHL e da HPU veem técnicos, viagens e agenda do Brasil, só para consulta.
+  Uma viagem de outra BU que leva um técnico que a pessoa enxerga também aparece (a agenda do técnico mostra tudo o que ele tem).
+* **Autorização da HSA**: quem não é da HSA e escala um técnico da HSA numa viagem precisa da autorização da **administradora da HSA**.
+  - Ao salvar, a viagem fica como **rascunho** (não bloqueia a agenda do técnico) e o status pedido (planejada, confirmada…) fica guardado.
+  - A administradora vê os pedidos em **Controladoria e viagens → Autorizações HSA** e no topo da viagem: **Autorizar** (a viagem volta ao status pedido, se não houver conflito) ou **Recusar** (com motivo).
+  - Técnico já autorizado não pede de novo; incluir outro técnico da HSA pede outra autorização. Tudo fica no histórico da viagem.
+  - Quem é a administradora: em Administração → Usuários, marque **Administradora da HSA** (precisa ser da HSA). Sem ninguém marcado, o Administrador autoriza.
+* **Agenda com filtro de BU**: botões *Todas as BUs · HSA · HCHL · HPU* (filtra pela BU da ficha do técnico). Cada usuário tem uma **BU padrão** (★):
+  a agenda abre nela e as outras ficam a um clique. Troca em **Tornar padrão** na própria agenda ou em Administração → Usuários.
 
 ## Base de dados compartilhada
 
@@ -155,6 +163,8 @@ Na parte de baixo da Visão operacional há um painel visual para a diretoria, c
   - Contam só **técnicos de campo** que não sejam trainee, e só entre o **início na Howden** e a **data de saída** da ficha.
   - Contam só os **dias úteis da jornada de cada técnico**; feriados ficam de fora e férias, folgas e afastamentos tiram o dia da base.
   - Com filtro de **BU**, a ocupação usa os técnicos da BU de registro da ficha. Viagens, transporte e classificação usam a BU de origem da viagem.
+  - A ocupação aparece separada em **Ocupação da BU** (cartão do topo e barras HSA / HCHL / HPU) e **Ocupação por técnico** (cada técnico de campo, do mais ocupado ao menos ocupado), pela mesma regra.
+  - No **Modo automático**, os Indicadores gerenciais passam **uma BU por vez: primeiro HSA, depois HCHL, depois HPU** (só as BUs que a pessoa enxerga).
 - **Dias de campo** = técnico-dias com atendimento ou deslocamento planejado/confirmado, de todos os técnicos e em todos os dias.
 - **Período na empresa** (início na Howden e data de saída da ficha): fora desse período o técnico não conta em **nenhum** indicador.
   - Ele sai da situação da equipe, dos cartões do topo, dos documentos e das pendências do dia mostrado.

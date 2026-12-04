@@ -153,13 +153,14 @@ public sealed partial class Servicos
         ator.Exigir(Perm.EditarViagens);
         var anterior = Db.Viagens.Obter(v.Id);
         // BU de origem: obrigatória na viagem nova; a pessoa só grava viagens das BUs dela
-        if (anterior is not null && !ator.VeViagemBu(anterior)) throw new UnauthorizedAccessException("Esta viagem é de uma BU que você não acessa.");
+        if (anterior is not null && !ator.EditaViagemBu(anterior)) throw new UnauthorizedAccessException($"Esta viagem é da BU {Vocab.BuDe(anterior)}: você pode consultar, mas não alterar.");
         v.BU = (v.BU ?? "").Trim().ToUpperInvariant();
         // sem BU (viagem antiga, importação): mantém a anterior; senão a única BU da pessoa; senão HSA. As telas exigem a escolha.
         if (v.BU == "") v.BU = anterior is not null ? Vocab.BuDe(anterior) : ator.Bus.Count == 1 ? ator.Bus.First() : Vocab.BuPadrao;
         if (!Vocab.BuValida(v.BU)) throw new ValidacaoException("Selecione a BU de origem da viagem (HSA, HCHL ou HPU).");
-        if (!ator.VeBu(v.BU)) throw new UnauthorizedAccessException($"Você não tem acesso à BU {v.BU}.");
+        if (!ator.EditaBu(v.BU)) throw new UnauthorizedAccessException($"Você não lança viagens da BU {v.BU}.");
         v.TecnicoIds = Csv(Snapshot.Ids(v.TecnicoIds));
+        var pedido = AplicarAutorizacaoHsa(ator, v, anterior);
         // a lista de verificação e os textos do e-mail da OS têm telas próprias: o formulário da viagem não os sobrescreve
         if (anterior is not null)
         {
@@ -248,7 +249,105 @@ public sealed partial class Servicos
         Auditar(ator, acao, "viagem", v.Id,
             anterior is null ? $"{v.Codigo}{pj} criada ({Vocab.Get(Vocab.StatusViagem, v.Status).Label})"
             : $"{v.Codigo}{pj}: {Vocab.Get(Vocab.StatusViagem, anterior.Status).Label} → {Vocab.Get(Vocab.StatusViagem, v.Status).Label}; {trechos.Count} trecho(s), {atends.Count} atendimento(s)");
+        if (pedido.Count > 0)
+            Auditar(ator, "viagem.autorizacao.pedir", "viagem", v.Id, $"{v.Codigo}{pj}: pedida autorização da HSA para {string.Join(", ", pedido.Select(id => Db.Tecnicos.Obter(id)?.Nome ?? id))} (fica como rascunho até a resposta)");
         return v;
+    }
+
+    // ------------------------------------------------ autorização da HSA
+    /// <summary>Técnicos da HSA (Brasil) escalados na viagem.</summary>
+    public List<string> TecnicosHsa(Viagem v) => Snapshot.Ids(v.TecnicoIds).Where(id => Db.Tecnicos.Obter(id) is { } t && Vocab.BuDe(t) == Vocab.BuPadrao).ToList();
+
+    /// <summary>Quem lança a viagem sem ser da HSA e escala um técnico da HSA ainda não autorizado nesta viagem:
+    /// a viagem fica como rascunho (não bloqueia a agenda do técnico) até a administradora da HSA autorizar.
+    /// Devolve os técnicos que passaram a aguardar autorização (vazio = nada a pedir).</summary>
+    private List<string> AplicarAutorizacaoHsa(Ator ator, Viagem v, Viagem? anterior)
+    {
+        // os campos da autorização só mudam por aqui e por ResponderAutorizacaoHsa (o formulário não os sobrescreve)
+        v.AutHsa = anterior?.AutHsa ?? ""; v.AutHsaTecnicos = anterior?.AutHsaTecnicos ?? ""; v.AutHsaStatusPedido = anterior?.AutHsaStatusPedido ?? "";
+        v.AutHsaSolicitadoPor = anterior?.AutHsaSolicitadoPor ?? ""; v.AutHsaSolicitadoEm = anterior?.AutHsaSolicitadoEm;
+        v.AutHsaPor = anterior?.AutHsaPor ?? ""; v.AutHsaEm = anterior?.AutHsaEm; v.AutHsaMotivo = anterior?.AutHsaMotivo ?? "";
+        var hsa = TecnicosHsa(v);
+        if (hsa.Count == 0)
+        {
+            // não há mais técnico da HSA: nada a autorizar (um pedido pendente cai)
+            if (v.AutHsa is "pendente" or "recusada") { v.AutHsa = ""; v.AutHsaStatusPedido = ""; }
+            return new();
+        }
+        var autorizados = Snapshot.Ids(v.AutHsaTecnicos).ToHashSet();
+        if (ator.EditaBu(Vocab.BuPadrao))
+        {
+            // quem é da HSA escala os técnicos dela sem pedir; um pedido pendente continua para a administradora responder
+            if (v.AutHsa is "" or "autorizada") v.AutHsaTecnicos = Csv(autorizados.Concat(hsa));
+            return new();
+        }
+        var novos = hsa.Where(id => !autorizados.Contains(id)).ToList();
+        if (novos.Count == 0)
+        {
+            // todos os técnicos da HSA já estavam autorizados (ex.: tirou da viagem o que aguardava resposta)
+            if (v.AutHsa is "pendente" or "recusada") { v.AutHsa = autorizados.Count > 0 ? "autorizada" : ""; v.AutHsaStatusPedido = ""; }
+            return new();
+        }
+        // há técnico da HSA sem autorização: guarda o status desejado e segura a viagem como rascunho até a resposta
+        var jaPendente = v.AutHsa == "pendente";
+        if (v.Status is not (Vocab.ViagemRascunho or Vocab.ViagemCancelada)) v.AutHsaStatusPedido = v.Status;
+        else if (!jaPendente) v.AutHsaStatusPedido = "";
+        if (v.Status != Vocab.ViagemCancelada) v.Status = Vocab.ViagemRascunho;
+        var jaPedidos = jaPendente && anterior is not null ? TecnicosHsa(anterior).Where(id => !autorizados.Contains(id)).ToHashSet() : new HashSet<string>();
+        var pedido = novos.Where(id => !jaPedidos.Contains(id)).ToList();
+        v.AutHsa = "pendente";
+        if (pedido.Count > 0) { v.AutHsaSolicitadoPor = NomeDe(ator); v.AutHsaSolicitadoEm = DateTime.UtcNow; v.AutHsaPor = ""; v.AutHsaEm = null; v.AutHsaMotivo = ""; }
+        return pedido;
+    }
+
+    /// <summary>Pode autorizar o uso de técnicos da HSA: usuária marcada como administradora da HSA;
+    /// sem nenhuma marcada, o administrador que altera a HSA.</summary>
+    public bool PodeAutorizarHsa(Ator ator)
+    {
+        if (!ator.EditaBu(Vocab.BuPadrao) || !ator.Pode(Perm.EditarViagens)) return false;
+        var marcadas = Db.Usuarios.Onde(u => u.Ativo && u.AutorizaHsa);
+        return marcadas.Count > 0 ? marcadas.Any(u => u.Id == ator.Login) : ator.Papel == Roles.Admin;
+    }
+
+    /// <summary>Viagens aguardando a autorização da HSA.</summary>
+    public List<Viagem> AutorizacoesPendentes() => Db.Viagens.Onde(v => v.AutHsa == "pendente").OrderBy(v => v.AutHsaSolicitadoEm).ToList();
+
+    /// <summary>A administradora da HSA autoriza (a viagem volta ao status que a outra BU pediu) ou recusa (fica como rascunho, com o motivo).
+    /// Devolve um aviso quando autorizou mas não deu para aplicar o status pedido.</summary>
+    public string? ResponderAutorizacaoHsa(Ator ator, string viagemId, bool autorizar, string? motivo)
+    {
+        if (!PodeAutorizarHsa(ator)) throw new UnauthorizedAccessException("Só a administradora da HSA autoriza o uso de técnicos da HSA.");
+        var v = Db.Viagens.Obter(viagemId) ?? throw new ValidacaoException("Viagem não encontrada.");
+        if (v.AutHsa != "pendente") throw new ValidacaoException("Esta viagem não está aguardando autorização.");
+        motivo = (motivo ?? "").Trim();
+        if (!autorizar && motivo.Length < 2) throw new ValidacaoException("Informe o motivo da recusa.");
+        var hsa = TecnicosHsa(v);
+        var nomes = string.Join(", ", hsa.Select(id => Db.Tecnicos.Obter(id)?.Nome ?? id));
+        v.AutHsaPor = NomeDe(ator); v.AutHsaEm = DateTime.UtcNow; v.AutHsaMotivo = motivo;
+        string? aviso = null;
+        if (autorizar)
+        {
+            v.AutHsa = "autorizada"; v.AutHsaTecnicos = Csv(hsa);
+            var pedido = v.AutHsaStatusPedido; v.AutHsaStatusPedido = "";
+            if (pedido is not ("" or Vocab.ViagemRascunho) && v.Status == Vocab.ViagemRascunho)
+            {
+                var trechos = Db.Trechos.Onde(t => t.ViagemId == v.Id).ToList(); var atends = Db.Atendimentos.Onde(a => a.ViagemId == v.Id);
+                var antes = v.Status; v.Status = pedido;
+                var res = Validar(v, trechos, atends);
+                if (res.Erros.Count > 0 || (pedido is Vocab.ViagemConfirmada or Vocab.ViagemAndamento && !res.PodeConfirmar))
+                {
+                    v.Status = antes;
+                    aviso = $"Autorizada. A viagem continua como rascunho: não foi possível passar para {Vocab.Get(Vocab.StatusViagem, pedido).Label} (conflito ou pendência). Quem lançou pode ajustar e confirmar.";
+                }
+            }
+        }
+        else { v.AutHsa = "recusada"; v.AutHsaStatusPedido = ""; }
+        Db.Viagens.Salvar(v, ator.Login);
+        var pj = string.IsNullOrWhiteSpace(v.Projeto) ? "" : $" [proj. {v.Projeto}]";
+        Auditar(ator, autorizar ? "viagem.autorizacao.ok" : "viagem.autorizacao.recusa", "viagem", v.Id,
+            autorizar ? $"{v.Codigo}{pj}: HSA autorizou {nomes} ({Vocab.Get(Vocab.StatusViagem, v.Status).Label})" + (motivo == "" ? "" : $" — {motivo}")
+                      : $"{v.Codigo}{pj}: HSA recusou {nomes} — {motivo}");
+        return aviso;
     }
 
     /// <summary>Muda só o status (confirmar, iniciar, concluir, cancelar), reavaliando as regras.</summary>
@@ -269,15 +368,23 @@ public sealed partial class Servicos
     // ------------------------------------------------ quem participa da viagem
     /// <summary>Pode registrar o histórico, o feedback do serviço e mexer na lista de verificação: quem edita viagens
     /// ou o técnico escalado nesta viagem (o resto da viagem continua só para quem edita viagens).</summary>
-    public bool PodeParticipar(Ator ator, Viagem v) => ator.VeViagemBu(v) && (ator.Pode(Perm.EditarViagens) || (ator.Papel == Roles.Tecnico && !string.IsNullOrEmpty(ator.TecnicoId) && Snapshot.Ids(v.TecnicoIds).Contains(ator.TecnicoId)));
+    public bool PodeParticipar(Ator ator, Viagem v) => ator.EditaViagemBu(v) && (ator.Pode(Perm.EditarViagens) || (ator.Papel == Roles.Tecnico && !string.IsNullOrEmpty(ator.TecnicoId) && Snapshot.Ids(v.TecnicoIds).Contains(ator.TecnicoId)));
 
     /// <summary>Enxerga a viagem: quem vê a equipe ou o técnico escalado nela (sempre dentro das BUs da pessoa).</summary>
-    public bool VeViagem(Ator ator, Viagem v) => ator.VeViagemBu(v) && (
+    public bool VeViagem(Ator ator, Viagem v) => EnxergaViagemBu(ator, v) && (
         ator.VeTodaEquipe || (ator.Papel == Roles.Tecnico && !string.IsNullOrEmpty(ator.TecnicoId) && Snapshot.Ids(v.TecnicoIds).Contains(ator.TecnicoId)));
 
+    /// <summary>Enxerga a viagem pela BU: a BU da viagem (todos enxergam a HSA) ou um técnico escalado que a pessoa enxerga.</summary>
+    public bool EnxergaViagemBu(Ator ator, Viagem? v) => v is not null && (ator.VeViagemBu(v) || Snapshot.Ids(v.TecnicoIds).Any(id => ator.VeTecnicoBu(Db.Tecnicos.Obter(id))));
+
+    /// <summary>Altera a viagem: só quem é da BU dela.</summary>
     private static void ExigirBu(Ator ator, Viagem v)
     {
-        if (!ator.VeViagemBu(v)) throw new UnauthorizedAccessException($"Esta viagem é da BU {Vocab.BuDe(v)}, que você não acessa.");
+        if (!ator.EditaViagemBu(v)) throw new UnauthorizedAccessException($"Esta viagem é da BU {Vocab.BuDe(v)}: você pode consultar, mas não alterar.");
+    }
+    private void ExigirVerBu(Ator ator, Viagem v)
+    {
+        if (!EnxergaViagemBu(ator, v)) throw new UnauthorizedAccessException($"Esta viagem é da BU {Vocab.BuDe(v)}, que você não acessa.");
     }
 
     private Viagem ViagemParaParticipar(Ator ator, string viagemId)
@@ -376,7 +483,7 @@ public sealed partial class Servicos
     // ------------------------------------------------ histórico da viagem
     public List<NotaViagem> NotasDaViagem(Ator ator, string viagemId)
     {
-        var v = Db.Viagens.Obter(viagemId) ?? throw new ValidacaoException("Viagem não encontrada."); ExigirBu(ator, v);
+        var v = Db.Viagens.Obter(viagemId) ?? throw new ValidacaoException("Viagem não encontrada."); ExigirVerBu(ator, v);
         if (!VeViagem(ator, v)) throw new UnauthorizedAccessException("Sem acesso a esta viagem.");
         return Db.NotasViagem.Onde(n => n.ViagemId == viagemId).OrderByDescending(n => n.Quando).ThenByDescending(n => n.EscritoEm).ToList();
     }
@@ -420,7 +527,7 @@ public sealed partial class Servicos
     // ------------------------------------------------ feedback do serviço
     public List<FeedbackViagem> FeedbacksDaViagem(Ator ator, string viagemId)
     {
-        var v = Db.Viagens.Obter(viagemId) ?? throw new ValidacaoException("Viagem não encontrada."); ExigirBu(ator, v);
+        var v = Db.Viagens.Obter(viagemId) ?? throw new ValidacaoException("Viagem não encontrada."); ExigirVerBu(ator, v);
         if (!VeViagem(ator, v)) throw new UnauthorizedAccessException("Sem acesso a esta viagem.");
         return Db.FeedbacksViagem.Onde(f => f.ViagemId == viagemId).OrderByDescending(f => f.EscritoEm).ToList();
     }

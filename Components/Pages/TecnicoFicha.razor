@@ -51,7 +51,7 @@ else
                 <div class="form-grid g3">
                     <label class="fld">@L["Nome"] *<input @bind="_f.Nome" /></label>
                     <label class="fld">@L["Identificador interno"]<input @bind="_f.Matricula" /></label>
-                    <label class="fld">@L["BU do técnico"] <span class="hint">@L["quem não acessa esta BU não vê o técnico"]</span><select value="@Vocab.BuDe(_f)" @onchange="@(e => _f.BU = e.Value?.ToString() ?? "")">@foreach (var b in Vocab.Bus.Where(b => _ator.VeBu(b.Cod) || b.Cod == Vocab.BuDe(_f))) { <option value="@b.Cod">@L[b.Nome]</option> }</select></label>
+                    <label class="fld">@L["BU do técnico"] <span class="hint">@L["quem não acessa esta BU não vê o técnico"]</span><select value="@Vocab.BuDe(_f)" @onchange="@(e => _f.BU = e.Value?.ToString() ?? "")">@foreach (var b in Vocab.Bus.Where(b => _ator.EditaBu(b.Cod) || b.Cod == Vocab.BuDe(_f))) { <option value="@b.Cod">@L[b.Nome]</option> }</select></label>
                     <label class="fld chk"><input type="checkbox" @bind="_f.Ativo" />@L["Técnico ativo"]</label>
                     <label class="fld">@L["Início na Howden"] <span class="hint">@L["data em que começou a trabalhar"]</span><input type="date" @bind="_f.DataInicio" /></label>
                     <label class="fld">@L["Data de saída"] <span class="hint">@(_f.DataSaida is null ? L["vazia = continua trabalhando"] : L["a partir do dia seguinte não conta mais nos indicadores"])</span><input type="date" @bind="_f.DataSaida" /></label>
@@ -275,7 +275,8 @@ else
         }
         if (!_snap.Tecnicos.TryGetValue(Id, out var t) || !_ator.VeTecnico(Id)) { _ok = false; return; }
         _ok = true; _t = t; _f = t.Copia<Tecnico>();
-        _pode = _ator.Pode(Perm.EditarTecnicos); _podeAgenda = _ator.Pode(Perm.EditarAgenda);
+        // técnico de outra BU (ex.: HSA vista por quem é da HCHL/HPU): só consulta
+        _pode = _ator.Pode(Perm.EditarTecnicos) && _ator.EditaTecnicoBu(t); _podeAgenda = _ator.Pode(Perm.EditarAgenda) && _ator.EditaTecnicoBu(t);
         _verContato = _ator.Pode(Perm.VerContatos, Id) && !Sessao.Apresentacao;
         _diasSel = Ui.Ids(t.DiasUteis).Select(int.Parse).ToHashSet();
         var agora = DateTime.UtcNow;
