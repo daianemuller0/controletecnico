@@ -870,3 +870,29 @@ body.apresentacao .gp-cl-l { font-size: 18px; grid-template-columns: minmax(160p
 @media (max-width: 1100px) { .gp-ot-lista { columns: 1; } }
 .tec-bu { border-right: 0; margin: 0 0 12px; padding: 0; }
 .chip .chip-n { margin-left: 4px; opacity: .7; font-weight: 700; }
+
+/* indicadores no modo automático em telas baixas (notebook, navegador sem tela cheia): cartões e títulos menores */
+@media (max-height: 820px) {
+    .auto-ger { padding: 14px 22px 74px; } .auto-ger-topo { margin-bottom: 10px; }
+    .gp-auto .gp-heads { gap: 12px; margin-bottom: 12px; }
+    .gp-auto .gp-head { padding: 12px 16px; } .gp-auto .gp-head-v { font-size: 40px; margin: 2px 0 6px; } .gp-auto .gp-head-s { font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .gp-auto .gp-grid { gap: 12px; } .gp-auto .gp-card { padding: 12px 16px; } .gp-auto .gp-card h3 { font-size: 16px; margin-bottom: 6px; }
+}
+.gp-auto .gp-head-s { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* no modo automático os 4 cartões do topo ficam sempre numa linha só (senão ocupam a tela inteira em notebook) */
+.gp-auto .gp-heads, body .gp-auto .gp-heads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.gp-auto .gp-head-s { -webkit-line-clamp: 3; }
+/* gráfico largo no fim da tela continua largo (a regra do último cartão era para a tela única antiga) */
+.gp-auto .gp-grid > .gp-largo:last-child { grid-column: span 2; }
+/* ocupação por técnico: quantas colunas couberem com o nome legível */
+.gp-auto .gp-ot-lista { columns: 210px 3; }
+/* telas estreitas (notebook): rosca e legenda menores para caber no cartão */
+@media (max-width: 1300px) {
+    .gp-auto .gp-donut, body .gp-auto .gp-donut { width: 92px; height: 92px; }
+    .gp-auto .gp-leg, body .gp-auto .gp-leg { font-size: 12.5px; gap: 4px; }
+    .gp-auto .gp-leg .gp-leg-p { display: none; }
+    .gp-auto .gp-donut-wrap { gap: 8px; }
+}
+.gp-auto .gp-donut, body.apresentacao .gp-auto .gp-donut { width: clamp(110px, 9vw, 280px); }
+.gp-auto .gp-leg li { overflow: hidden; text-overflow: ellipsis; }
+.gp-auto .gp-leg .gp-leg-p, body .gp-auto .gp-leg .gp-leg-p { display: none; }

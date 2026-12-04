@@ -25,6 +25,7 @@ app._rolavel = (id) => {
     return c && c.scrollHeight - c.clientHeight > 8 ? c : (document.scrollingElement || document.documentElement);
 };
 app.autoAltura = (id) => { const el = app._rolavel(id); return Math.max(0, el.scrollHeight - el.clientHeight); };
+app.alturaTela = () => window.innerHeight;
 app.autoRolar = (ms, id) => {
     const el = app._rolavel(id);
     el.scrollTop = 0;

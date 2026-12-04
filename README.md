@@ -168,6 +168,7 @@ Na parte de baixo da Visão operacional há um painel visual para a diretoria, c
   - A ocupação aparece separada em **Ocupação da BU** (cartão do topo e barras HSA / HCHL / HPU) e **Ocupação por técnico** (cada técnico de campo, do mais ocupado ao menos ocupado), pela mesma regra.
   - A ocupação conta **até hoje**: num período que já começou (ex.: "Este mês"), os dias que ainda não chegaram ficam fora da conta. O cartão mostra também a ocupação "com o planejado até o fim do período". Período todo no futuro ("Próximos 30 dias", mês que vem) é previsão e conta o planejado.
   - No **Modo automático**, os Indicadores gerenciais passam **uma BU por vez: primeiro HSA, depois HCHL, depois HPU** (só as BUs que a pessoa enxerga).
+  - Cada BU é dividida em **partes** que cabem na tela sem apertar os gráficos: em tela grande ou TV, cartões + 2 linhas de gráficos por parte; em notebook ou navegador fora da tela cheia (altura < 760 px), cartões + 1 linha. O subtítulo mostra "parte 1 de 2".
 - **Dias de campo** = técnico-dias com atendimento ou deslocamento planejado/confirmado, de todos os técnicos e em todos os dias.
 - **Período na empresa** (início na Howden e data de saída da ficha): fora desse período o técnico não conta em **nenhum** indicador.
   - Ele sai da situação da equipe, dos cartões do topo, dos documentos e das pendências do dia mostrado.
