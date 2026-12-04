@@ -55,17 +55,7 @@
         </div>
     }
     <div class="ag-filtros">
-        @if (BusVisiveis.Count > 1)
-        {
-            <div class="ag-bu" role="group" aria-label="@L["Filtrar por BU"]">
-                <button class="chip @(_buSel.Count == 0 ? "active" : "")" @onclick="@(() => { _buSel.Clear(); Montar(); })">@L["Todas as BUs"]@if (_buPadrao == "") {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
-                @foreach (var b in BusVisiveis)
-                {
-                    <button class="chip @(_buSel.Contains(b) ? "active" : "")" title="@L.F("Mostrar/ocultar os técnicos da {0}", b)" @onclick="() => AlternarBu(b)">@b@if (_buPadrao == b) {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
-                }
-                @if (BuAtualTexto != _buPadrao && (_buSel.Count <= 1)) { <button class="btn-link sm" title="@L["A agenda e a lista de técnicos passam a abrir assim"]" @onclick="DefinirPadrao">@L["Tornar padrão"]</button> }
-            </div>
-        }
+        <FiltroBu Ator="_ator" Selecao="_buSel" @bind-Padrao="_buPadrao" OnMudou="Montar" />
         <div class="pop-wrap">
             <button class="btn-ghost sm" @onclick="@(() => _popTec = !_popTec)" aria-expanded="@_popTec">@Icons.Svg("users")@L.F("Técnicos ({0})", _tecSel.Count == 0 ? L["todos"] : _tecSel.Count.ToString())</button>
             @if (_popTec)
@@ -568,16 +558,8 @@ else
     // engenharia/terceiros/fábrica/esporádicos: só ganham linha quando têm compromisso (ou quando escolhidos no filtro)
     // inativos (ex.: quem já saiu da empresa) continuam com linha quando escolhidos no filtro ou quando têm compromisso no período
     // ---- filtro de BU (pela BU da ficha do técnico); começa na BU padrão do usuário
-    private HashSet<string> _buSel = new(); private string _buPadrao = "";
-    private List<string> BusVisiveis => Vocab.Bus.Select(b => b.Cod).Where(_ator.VeBu).ToList();
+    private HashSet<string> _buSel = new(); private List<string> _buPadrao = new();
     private bool NaBu(Tecnico t) => _buSel.Count == 0 || _buSel.Contains(Vocab.BuDe(t));
-    private string BuAtualTexto => _buSel.Count == 1 ? _buSel.First() : "";
-    private void AlternarBu(string b) { if (!_buSel.Remove(b)) _buSel.Add(b); if (_buSel.Count == BusVisiveis.Count) _buSel.Clear(); Montar(); }
-    private void DefinirPadrao()
-    {
-        try { Svc.DefinirBuPadrao(_ator, BuAtualTexto); _buPadrao = BuAtualTexto; Sessao.Avisar(_buPadrao == "" ? L["A agenda e a lista de técnicos passam a abrir com todas as BUs."] : L.F("A agenda e a lista de técnicos passam a abrir na BU {0}.", _buPadrao)); }
-        catch (Exception ex) { Sessao.Avisar(string.Join(" ", Ui.Erros(ex)), true); }
-    }
     private List<Tecnico> TecnicosLinha() => TecnicosVisiveis.Where(t => _tecSel.Count > 0 ? _tecSel.Contains(t.Id)
         : !NaBu(t) ? false : (t.Ativo && Vocab.SempreDisponivel(t.Perfil)) || _eventos.Any(e => e.TecnicoId == t.Id && e.Fonte != "ind" && e.Status != "cancelado" && e.Cruza(_rs, _re))).ToList();
     private bool PodeArrastar(Evento e) => _ator.Pode(Perm.EditarAgenda);
@@ -586,7 +568,7 @@ else
     {
         _ator = await Sessao.AtorAsync();
         _ref2 = DotNetObjectReference.Create(this);
-        _buPadrao = Svc.BuPadrao(_ator); if (_buPadrao != "") _buSel = new() { _buPadrao };
+        _buPadrao = Svc.BusPadrao(_ator); _buSel = _buPadrao.ToHashSet();
         if (!string.IsNullOrEmpty(TecQuery)) _tecSel.Add(TecQuery);
         // volta com os filtros que a pessoa tinha deixado (vale enquanto estiver no programa; zera ao sair)
         else if (!Sessao.AutoAtivo && Sessao.Agenda is { } f) { AplicarFiltro(f); _jsLido = true; }

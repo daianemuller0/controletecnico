@@ -1,0 +1,49 @@
+@inject Servicos Svc
+@inject Sessao Sessao
+@* Filtro de BU (agenda, técnicos e visão operacional): mostra/oculta cada BU e guarda as BUs padrão da pessoa
+   (uma ou mais; nenhuma = todas). As escolhidas como padrão ganham a estrela. *@
+
+@if (Visiveis.Count > 1)
+{
+    <div class="ag-bu @Classe" role="group" aria-label="@L["Filtrar por BU"]">
+        <button class="chip @(Selecao.Count == 0 ? "active" : "")" @onclick="Todas">@L["Todas as BUs"]@if (Padrao.Count == 0) {<span class="bu-padrao" title="@L["Padrão"]">★</span>}</button>
+        @foreach (var b in Visiveis)
+        {
+            <button class="chip @(Selecao.Contains(b) ? "active" : "")" title="@L.F("Mostrar/ocultar a BU {0}", b)" @onclick="() => Alternar(b)">@b@if (Contagem is not null) {<span class="chip-n">@Contagem(b)</span>}@if (Padrao.Contains(b)) {<span class="bu-padrao" title="@L["Padrão"]">★</span>}</button>
+        }
+        @if (!Igual(Selecao, Padrao)) { <button class="btn-link sm" title="@L["A agenda, a lista de técnicos e a visão operacional passam a abrir com estas BUs"]" @onclick="DefinirPadrao">@L["Tornar padrão"]</button> }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Ator Ator { get; set; } = default!;
+    /// <summary>BUs escolhidas agora (vazio = todas). O componente altera este conjunto.</summary>
+    [Parameter, EditorRequired] public HashSet<string> Selecao { get; set; } = new();
+    /// <summary>BUs padrão da pessoa (vazio = todas).</summary>
+    [Parameter, EditorRequired] public List<string> Padrao { get; set; } = new();
+    [Parameter] public EventCallback<List<string>> PadraoChanged { get; set; }
+    [Parameter] public EventCallback OnMudou { get; set; }
+    [Parameter] public Func<string, int>? Contagem { get; set; }
+    [Parameter] public string Classe { get; set; } = "";
+
+    private List<string> Visiveis => Vocab.Bus.Select(b => b.Cod).Where(Ator.VeBu).ToList();
+    private static bool Igual(IEnumerable<string> a, IEnumerable<string> b) => a.ToHashSet().SetEquals(b);
+
+    private async Task Todas() { Selecao.Clear(); await OnMudou.InvokeAsync(); }
+    private async Task Alternar(string b)
+    {
+        if (!Selecao.Remove(b)) Selecao.Add(b);
+        if (Selecao.Count == Visiveis.Count) Selecao.Clear();
+        await OnMudou.InvokeAsync();
+    }
+    private async Task DefinirPadrao()
+    {
+        try
+        {
+            Svc.DefinirBusPadrao(Ator, Selecao);
+            Padrao = Svc.BusPadrao(Ator); await PadraoChanged.InvokeAsync(Padrao);
+            Sessao.Avisar(Padrao.Count == 0 ? L["A agenda, os técnicos e a visão operacional passam a abrir com todas as BUs."] : L.F("A agenda, os técnicos e a visão operacional passam a abrir com: {0}.", string.Join(", ", Padrao)));
+        }
+        catch (Exception ex) { Sessao.Avisar(string.Join(" ", Ui.Erros(ex).Select(x => L[x])), true); }
+    }
+}

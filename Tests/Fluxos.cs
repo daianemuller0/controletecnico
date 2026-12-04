@@ -2197,16 +2197,26 @@ public class BuAutorizacaoHsaTests
     }
 
     [Fact]
-    public void BU_padrao_da_agenda_e_por_usuario()
+    public void BUs_padrao_sao_por_usuario_e_podem_ser_varias()
     {
         var a = new Amb(); using var _a = a;
-        a.Svc.SalvarUsuario(a.Admin, new Usuario { Id = "chile", Nome = "Chile", Papel = Roles.Controladoria, Bus = "HCHL", BuPadrao = "HCHL" }, "senha-forte-1");
-        Assert.Equal("HCHL", a.Svc.BuPadrao(Chile));
-        a.Svc.DefinirBuPadrao(Chile, "HSA");
-        Assert.Equal("HSA", a.Svc.BuPadrao(Chile));
-        Assert.Throws<ValidacaoException>(() => a.Svc.DefinirBuPadrao(Chile, "HPU"));        // o Chile não enxerga o Peru
-        a.Svc.DefinirBuPadrao(Chile, "");
-        Assert.Equal("", a.Svc.BuPadrao(Chile));
+        a.Svc.SalvarUsuario(a.Admin, new Usuario { Id = "chile", Nome = "Chile", Papel = Roles.Controladoria, Bus = "HCHL" }, "senha-forte-1");
+        Assert.Equal(new[] { "HCHL" }, a.Svc.BusPadrao(Chile));                              // sem escolha: as BUs da pessoa
+        a.Svc.DefinirBusPadrao(Chile, new[] { "HSA" });
+        Assert.Equal(new[] { "HSA" }, a.Svc.BusPadrao(Chile));
+        Assert.Throws<ValidacaoException>(() => a.Svc.DefinirBusPadrao(Chile, new[] { "HPU" }));   // o Chile não enxerga o Peru
+        a.Svc.DefinirBusPadrao(Chile, new[] { "HSA", "HCHL" });                                    // todas as que enxerga = todas
+        Assert.Empty(a.Svc.BusPadrao(Chile));
+        a.Svc.DefinirBusPadrao(Chile, Array.Empty<string>());
+        Assert.Empty(a.Svc.BusPadrao(Chile));
+
+        // administradora da HCHL que cuida também da HPU: abre em HCHL e HPU; a HSA fica a um clique
+        var adm = new Ator { Login = "admchl", Nome = "Adm CHL", Papel = Roles.Admin, Bus = new[] { "HCHL", "HPU" } };
+        a.Svc.SalvarUsuario(a.Admin, new Usuario { Id = "admchl", Nome = "Adm CHL", Papel = Roles.Admin, Bus = "HCHL,HPU" }, "senha-forte-1");
+        Assert.Equal(new[] { "HCHL", "HPU" }, a.Svc.BusPadrao(adm));
+        a.Svc.DefinirBusPadrao(adm, new[] { "HPU", "HSA" });
+        Assert.Equal(new[] { "HSA", "HPU" }, a.Svc.BusPadrao(adm));                          // na ordem HSA, HCHL, HPU
+        Assert.Empty(a.Svc.BusPadrao(a.Admin));                                                 // sem restrição de BU: todas
     }
 
     [Fact]

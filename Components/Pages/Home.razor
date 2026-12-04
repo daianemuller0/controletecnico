@@ -59,6 +59,7 @@ else
         @if (_foraVisao > 0) { <span class="sep">·</span><span title="@L["Engenharia, terceiros, fábrica e quem viaja esporadicamente só aparecem quando estão em viagem ou atendimento"]">@L.F("{0} fora da visão (engenharia/terceiros/fábrica/esporádicos sem viagem)", _foraVisao)</span> }
     </div>
 
+    <FiltroBu Ator="_ator" Selecao="_buSel" @bind-Padrao="_buPadrao" Classe="op-bu" OnMudou="MudouBu" />
     <div class="filterbar op-filtros" role="search">
         <label class="flt"><span class="flt-label">@L["Técnico"]</span>
             <SeletorLista Itens="@(_snap.Tecnicos.Values.Where(t => t.Ativo && _ator.VeTecnico(t.Id)).OrderBy(t => t.Nome).Select(t => new SeletorLista.ItemSel(t.Id, t.Nome)))" Value="@FTec" ValueChanged="@(async (string v) => { FTec = v; Aplicar(); })" Placeholder="@L["Todos"]" /></label>
@@ -182,13 +183,13 @@ else
 @if (_auto && _autoGer)
 {
     <div class="auto-ger" style="--c:@_autoCor">
-        <div class="auto-ger-topo"><span class="auto-ico">@Icons.Svg(_autoIcone)</span><div><div class="auto-tit">@_autoTitulo@if (_autoBu is not null) {<span class="auto-bu">@L[Vocab.Bus.First(b => b.Cod == _autoBu).Nome]</span>}</div><div class="auto-sub">@_autoSub · @MesAuto() · @L.F("{0} técnicos ativos", _estados.Count(e => _autoBu is null || Vocab.BuDe(e.Tecnico) == _autoBu))@if (_autoBus.Count > 1) {<span> · @L.F("BU {0} de {1}", _autoBus.IndexOf(_autoBu ?? "") + 1, _autoBus.Count)</span>}@if (_autoNPag > 1) {<span> · @L.F("parte {0} de {1}", _autoPag + 1, _autoNPag)</span>}</div></div></div>
+        <div class="auto-ger-topo"><span class="auto-ico">@Icons.Svg(_autoIcone)</span><div><div class="auto-tit">@_autoTitulo@if (_autoBu is not null) {<span class="auto-bu">@L[Vocab.Bus.First(b => b.Cod == _autoBu).Nome]</span>}</div><div class="auto-sub">@_autoSub · @MesAuto() · @L.F("{0} técnicos ativos", _estados.Count(e => _autoBu is null || Vocab.BuDe(e.Tecnico) == _autoBu))@if (_autoBus.Count > 1) {<span> · @L.F("BU {0} de {1}", _autoBus.IndexOf(_autoBu ?? "") + 1, _autoBus.Count)</span>}</div></div></div>
         @* uma BU por vez, na ordem HSA, HCHL, HPU (o @key recria o painel para as animações de entrada) *@
-        <PainelGerencial @key="@($"{_autoBu}|{_autoPag}")" Auto="true" BuFixa="@_autoBu" Mostrar="@_autoPagina" Bus="@BusDoAtor()" VeViagem="@VeViagem" Snap="@_snap" Estados="@_estados" Eventos="@_eventos" Instante="@_instante" />
+        <PainelGerencial @key="@_autoBu" Auto="true" BuFixa="@_autoBu" Mostrar="@_autoGraficos" Ordem="@Sessao.AutoCfg.Graficos" Bus="@BusAuto()" VeViagem="@VeViagem" Snap="@_snap" Estados="@_estados" Eventos="@_eventos" Instante="@_instante" />
     </div>
 }
 @* indicadores gerenciais: todos os perfis, menos o Técnico *@
-@if (_ator.Papel != Roles.Tecnico) { <PainelGerencial Bus="@BusDoAtor()" VeViagem="@VeViagem" Snap="@_snap" Estados="@_estados" Eventos="@_eventos" Instante="@_instante" /> }
+@if (_ator.Papel != Roles.Tecnico) { <PainelGerencial Bus="@BusDoAtor()" BuSel="@_buSel" VeViagem="@VeViagem" Snap="@_snap" Estados="@_estados" Eventos="@_eventos" Instante="@_instante" /> }
 
 @if (_grupo is not null)
 {
@@ -288,6 +289,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _ator = await Sessao.AtorAsync();
+        _buPadrao = Svc.BusPadrao(_ator); _buSel = (Sessao.OpBus ?? _buPadrao).Where(_ator.VeBu).ToHashSet();
         Sessao.Mudou += AoMudarSessao;
         _ref = DotNetObjectReference.Create(this);
         await Recarregar(false);
@@ -320,6 +322,14 @@ else
     }
 
     private List<string> BusDoAtor() => Vocab.Bus.Select(b => b.Cod).Where(_ator.VeBu).ToList();
+    // ---- filtro de BU da Visão operacional (pela BU da ficha do técnico; viagens pela BU da viagem)
+    private HashSet<string> _buSel = new(); private List<string> _buPadrao = new();
+    /// <summary>Modo automático: as BUs da pessoa (quem é da HCHL/HPU não vê a HSA; quem não tem restrição vê todas).</summary>
+    private List<string> BusAuto() => _ator.VeTodasBus ? BusDoAtor() : _ator.BusEditaveis();
+    /// <summary>BUs que valem agora (vazio = todas).</summary>
+    private HashSet<string> BusAtivas => _auto ? (BusAuto() is var l && l.Count == BusDoAtor().Count ? new() : l.ToHashSet()) : _buSel;
+    private bool NaBu(Tecnico t) => BusAtivas is var b && (b.Count == 0 || b.Contains(Vocab.BuDe(t)));
+    private void MudouBu() { Sessao.OpBus = _buSel.ToList(); Calcular(); }
     private bool VeViagem(Viagem v) => _ator.VeTodaEquipe || Ui.Ids(v.TecnicoIds).Contains(_ator.TecnicoId);
 
     private void Calcular()
@@ -327,7 +337,7 @@ else
         var agora = DateTime.UtcNow;
         // só quem estava na empresa no dia mostrado (início e saída da ficha): antes de entrar e depois de sair não conta
         var diaMostrado = Tempo.ParaLocal(_instante, _snap.FusoPadrao).Date;
-        var todos = _snap.Tecnicos.Values.Where(t => t.NaEmpresaEm(diaMostrado) && _ator.VeTecnico(t.Id))
+        var todos = _snap.Tecnicos.Values.Where(t => t.NaEmpresaEm(diaMostrado) && _ator.VeTecnico(t.Id) && NaBu(t))
             .Select(t => AgendaEngine.EstadoEm(_snap, _eventos, t, _instante, agora)).ToList();
         // engenharia, terceiros, fábrica e quem viaja esporadicamente: só entram na visão em viagem ou atendimento (nunca contam como disponíveis)
         _estados = todos.Where(e => Vocab.NaVisao(e.Tecnico.Perfil, e.Status)).ToList();
@@ -349,6 +359,8 @@ else
             if (ini is null || ini < _instante || ini >= limite) continue;
             // o técnico vê só as viagens em que está escalado; os demais perfis veem todas
             if (!_ator.VeTodaEquipe && !Ui.Ids(v.TecnicoIds).Contains(_ator.TecnicoId)) continue;
+            // filtro de BU: viagens da BU escolhida ou que levam técnicos dela
+            if (BusAtivas.Count > 0 && !BusAtivas.Contains(Vocab.BuDe(v)) && !Ui.Ids(v.TecnicoIds).Any(ids.Contains)) continue;
             prev.Add(v.Id); _prevIni[v.Id] = ini.Value;
             foreach (var t in Ui.Ids(v.TecnicoIds).Where(ids.Contains))
             { if (!_viagensPrevPorTec.TryGetValue(t, out var l)) _viagensPrevPorTec[t] = l = new(); l.Add(v.Id); }
@@ -525,30 +537,6 @@ else
 
     private bool _autoGer; private HashSet<string> _autoGraficos = new();
     private string? _autoBu; private List<string> _autoBus = new();
-    private HashSet<string> _autoPagina = new(); private int _autoPag, _autoNPag;
-
-    /// <summary>Divide os gráficos escolhidos em telas que cabem sem apertar (grade de 4 colunas, 2 linhas):
-    /// a 1ª tela tem os cartões do topo e as linhas que couberem; as seguintes, pelo menos duas linhas. Gráfico largo ocupa 2 colunas.</summary>
-    private static List<HashSet<string>> PaginasGerencial(HashSet<string> sel, int altura)
-    {
-        // linhas de gráficos (4 colunas cada) por tela: notebook ou navegador fora da tela cheia = 1; tela maior e TV = 2
-        var linhas = altura < 760 ? 1 : 2;
-        var porTela = 4 * Math.Max(2, linhas);
-        string[] ordem = { "ocuptec", "situacao", "docs", "semanas", "meses", "classificacao", "clientes", "transporte" };
-        static int Largura(string k) => k is "ocuptec" or "semanas" or "meses" or "classificacao" ? 2 : 1;
-        var paginas = new List<(HashSet<string> itens, int livre)> { (new(), sel.Contains("cartoes") ? 4 * linhas : porTela) };
-        foreach (var k in ordem.Where(sel.Contains))
-        {
-            var i = paginas.FindIndex(p => p.livre >= Largura(k));
-            if (i < 0) { paginas.Add((new(), porTela)); i = paginas.Count - 1; }
-            paginas[i].itens.Add(k); paginas[i] = (paginas[i].itens, paginas[i].livre - Largura(k));
-        }
-        if (sel.Contains("cartoes")) paginas[0].itens.Add("cartoes");
-        // ocupação por BU: só aparece quando há mais de uma BU na tela (no modo automático é uma BU por vez)
-        if (sel.Contains("ocupbu")) paginas[0].itens.Add("ocupbu");
-        return paginas.Select(p => p.itens).Where(p => p.Count > 0).ToList();
-    }
-
     /// <summary>Executa as etapas escolhidas, na ordem. A Agenda é outra página: entrega o comando a ela e ela devolve.</summary>
     private async Task LoopAuto(CancellationToken ct)
     {
@@ -579,19 +567,17 @@ else
     {
         Etapa(et); _kpi = ""; Aplicar(); _autoGraficos = Sessao.AutoCfg.Graficos.ToHashSet(); _autoMostraQtd = false;
         // indicadores separados por BU: primeiro HSA, depois HCHL, depois HPU (só as BUs que a pessoa enxerga)
-        _autoBus = BusDoAtor();
+        // HCHL/HPU: só as BUs da pessoa (sem a HSA); todos os gráficos escolhidos numa tela só por BU
+        _autoBus = BusAuto();
         try
         {
-            var altura = 1080; try { altura = await JS.InvokeAsync<int>("app.alturaTela"); } catch { }
-            var paginas = PaginasGerencial(_autoGraficos, altura); _autoNPag = paginas.Count;
             foreach (var bu in _autoBus.Count > 1 ? _autoBus.Cast<string?>() : new string?[] { _autoBus.FirstOrDefault() })
-                for (_autoPag = 0; _autoPag < paginas.Count; _autoPag++)
-                {
-                    _autoBu = bu; _autoPagina = paginas[_autoPag]; _autoGer = true; StateHasChanged();
-                    await Espera(6000 + 2500 * _autoPagina.Count, ct);
-                }
+            {
+                _autoBu = bu; _autoGer = true; StateHasChanged();
+                await Espera(6000 + 1800 * _autoGraficos.Count, ct);
+            }
         }
-        finally { _autoBu = null; _autoPag = 0; _autoNPag = 0; }
+        finally { _autoBu = null; }
         _autoGer = false; StateHasChanged();
     }
 

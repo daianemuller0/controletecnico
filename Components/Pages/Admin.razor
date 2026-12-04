@@ -141,8 +141,23 @@ else if (_aba == "apres" && (_ator.Pode(Perm.Administrar) || _ator.Pode(Perm.Edi
         </div></div>
         <div class="c6">
             <div class="panel">
-                <div class="panel-head"><div class="panel-title">@L["Indicadores gerenciais — o que mostrar"]</div></div>
-                @foreach (var g in AutoEtapas.Graficos) { <label class="chk-inline ap-chk"><input type="checkbox" checked="@_ap.Graficos.Contains(g.Chave)" @onchange="x => ApLista(_ap.Graficos, g.Chave, (bool)x.Value!)" />@L[g.Rotulo]</label> }
+                <div class="panel-head"><div class="panel-title">@L["Indicadores gerenciais — o que mostrar e em que ordem"]</div></div>
+                <p class="muted sm">@L["Todos os gráficos marcados aparecem numa tela só, uma tela por BU. Quanto menos gráficos, maiores eles ficam."]</p>
+                <ul class="ap-lista ap-graf">
+                    @foreach (var (g, i) in _apGraf.Select((g, i) => (g, i)))
+                    {
+                        var on = _ap.Graficos.Contains(g.Chave); var fixo = g.Chave == "cartoes";
+                        <li class="@(on ? "" : "off")">
+                            <input type="checkbox" checked="@on" @onchange="x => { ApLista(_ap.Graficos, g.Chave, (bool)x.Value!); ApReordenarGraf(); }" aria-label="@L.F("Mostrar {0}", L[g.Rotulo])" />
+                            <span class="ap-nome"><strong>@L[g.Rotulo]</strong>@if (fixo) {<small>@L["sempre no topo da tela"]</small>}</span>
+                            @if (!fixo)
+                            {
+                                <button class="icon-btn" disabled="@(i <= 1)" @onclick="() => ApMoverGraf(i, -1)" aria-label="@L["Subir"]">@Icons.Svg("up")</button>
+                                <button class="icon-btn" disabled="@(i == _apGraf.Count - 1)" @onclick="() => ApMoverGraf(i, 1)" aria-label="@L["Descer"]">@Icons.Svg("down")</button>
+                            }
+                        </li>
+                    }
+                </ul>
             </div>
             <div class="panel mt16">
                 <div class="panel-head"><div class="panel-title">@L["Agenda — visualizações"]</div></div>
@@ -225,7 +240,8 @@ else if (_aba == "demo" && false)       // aba "Dados" oculta para todos
             <label class="fld full">@(_novoU ? L["Senha (mín. 8 caracteres)"] : L["Nova senha (deixe vazio para manter)"])<input type="password" @bind="_senha" autocomplete="new-password" /></label>
             <div class="fld full"><span>@L["BUs da pessoa"] <span class="hint">@L["nenhuma marcada = todas. Altera só as BUs marcadas; todos enxergam a HSA (Brasil)."]</span></span>
                 <div class="chk-grid">@foreach (var b in Vocab.Bus) { <label class="chk-inline"><input type="checkbox" checked="@Ator.LerBus(_u.Bus).Contains(b.Cod)" @onchange="@(e => AlternarBu(b.Cod, (bool)e.Value!))" />@L[b.Nome]</label> }</div></div>
-            <label class="fld">@L["BU padrão na agenda"] <span class="hint">@L["a agenda abre nesta BU; as outras ficam a um clique"]</span><select @bind="_u.BuPadrao"><option value="">@L["Todas"]</option>@foreach (var b in Vocab.Bus) { <option value="@b.Cod">@L[b.Nome]</option> }</select></label>
+            <div class="fld">@L["BUs padrão"] <span class="hint">@L["agenda, técnicos e visão operacional abrem nestas BUs; as outras ficam a um clique. Nenhuma marcada = as BUs da pessoa"]</span>
+                <div class="chk-grid">@foreach (var b in Vocab.Bus) { var c = b.Cod; <label class="chk-inline"><input type="checkbox" checked="@Ator.LerBus(_u.BuPadrao).Contains(c)" @onchange="@(e => AlternarBuPadrao(c, (bool)e.Value!))" />@L[b.Nome]</label> }</div></div>
             <label class="fld chk"><input type="checkbox" @bind="_u.AutorizaHsa" />@L["Administradora da HSA"] <span class="hint">@L["autoriza o uso de técnicos da HSA em viagens da HCHL e da HPU"]</span></label>
             <label class="fld">@L["Idioma do sistema"]<select @bind="_u.Idioma"><option value="pt">Português</option><option value="es">Español</option></select></label>
             <label class="fld chk"><input type="checkbox" @bind="_u.Ativo" />@L["Usuário ativo"]</label>
@@ -310,16 +326,25 @@ else if (_aba == "demo" && false)       // aba "Dados" oculta para todos
         _ap = Svc.ApresentacaoAtual();
         // lista completa: as escolhidas primeiro (na ordem salva), depois as demais
         _apOrdem = _ap.Etapas.Select(AutoEtapas.De).Concat(AutoEtapas.Todas.Where(e => !_ap.Etapas.Contains(e.Chave))).ToList();
+        _apGraf = OrdemGraf(_ap);
     }
+    // gráficos: cartões fixos no topo; os demais na ordem salva (marcados) e depois os desmarcados
+    private List<(string Chave, string Rotulo)> _apGraf = new();
+    private static List<(string Chave, string Rotulo)> OrdemGraf(AutoEtapas.Cfg c) =>
+        AutoEtapas.Graficos.Where(g => g.Chave == "cartoes")
+            .Concat(c.Graficos.Where(k => k != "cartoes").Select(k => AutoEtapas.Graficos.First(g => g.Chave == k)))
+            .Concat(AutoEtapas.Graficos.Where(g => g.Chave != "cartoes" && !c.Graficos.Contains(g.Chave))).ToList();
+    private void ApMoverGraf(int i, int d) { var j = i + d; if (j < 1 || j >= _apGraf.Count) return; (_apGraf[i], _apGraf[j]) = (_apGraf[j], _apGraf[i]); ApReordenarGraf(); }
+    private void ApReordenarGraf() => _ap.Graficos = _apGraf.Select(g => g.Chave).Where(_ap.Graficos.Contains).ToList();
     private void ApAlternar(string chave, bool on) { if (on) { if (!_ap.Etapas.Contains(chave)) _ap.Etapas.Add(chave); } else _ap.Etapas.Remove(chave); ApReordenar(); }
     private void ApLista(List<string> l, string chave, bool on) { if (on) { if (!l.Contains(chave)) l.Add(chave); } else l.Remove(chave); }
     private void ApMover(int i, int d) { var j = i + d; if (j < 0 || j >= _apOrdem.Count) return; (_apOrdem[i], _apOrdem[j]) = (_apOrdem[j], _apOrdem[i]); ApReordenar(); }
     private void ApReordenar() => _ap.Etapas = _apOrdem.Select(e => e.Chave).Where(_ap.Etapas.Contains).ToList();
-    private void ApPadrao() { _ap = new AutoEtapas.Cfg(); _apOrdem = AutoEtapas.Todas.ToList(); _erros = null; }
+    private void ApPadrao() { _ap = new AutoEtapas.Cfg(); _apOrdem = AutoEtapas.Todas.ToList(); _apGraf = OrdemGraf(_ap); _erros = null; }
     private void ApSalvar()
     {
         _erros = null;
-        try { ApReordenar(); Svc.SalvarApresentacao(_ator, _ap); ApCarregar(); Sessao.Avisar(L["Configuração da apresentação salva."]); }
+        try { ApReordenar(); ApReordenarGraf(); Svc.SalvarApresentacao(_ator, _ap); ApCarregar(); Sessao.Avisar(L["Configuração da apresentação salva."]); }
         catch (Exception ex) { _erros = Ui.Erros(ex); }
     }
 
@@ -339,6 +364,11 @@ else if (_aba == "demo" && false)       // aba "Dados" oculta para todos
         catch (Exception ex) { _erros = Ui.Erros(ex); }
     }
     private void SalvarUsuario() { try { Svc.SalvarUsuario(_ator, _u!, _senha); _u = null; Carregar(); Sessao.Avisar(L["Usuário salvo."]); } catch (Exception ex) { _erros = Ui.Erros(ex); } }
+    private void AlternarBuPadrao(string bu, bool on)
+    {
+        var l = Ator.LerBus(_u!.BuPadrao).ToList(); if (on) { if (!l.Contains(bu)) l.Add(bu); } else l.Remove(bu);
+        _u.BuPadrao = string.Join(",", Vocab.Bus.Select(b => b.Cod).Where(l.Contains));
+    }
     private void AlternarBu(string bu, bool on)
     {
         var l = Ator.LerBus(_u!.Bus).ToList(); if (on) { if (!l.Contains(bu)) l.Add(bu); } else l.Remove(bu);

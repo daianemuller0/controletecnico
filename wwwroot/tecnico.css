@@ -896,3 +896,37 @@ body.apresentacao .gp-cl-l { font-size: 18px; grid-template-columns: minmax(160p
 .gp-auto .gp-donut, body.apresentacao .gp-auto .gp-donut { width: clamp(110px, 9vw, 280px); }
 .gp-auto .gp-leg li { overflow: hidden; text-overflow: ellipsis; }
 .gp-auto .gp-leg .gp-leg-p, body .gp-auto .gp-leg .gp-leg-p { display: none; }
+
+/* ---- ocupação da BU / da equipe (cartões lado a lado) */
+.gp-oc .gp-oc-v { font-size: 40px; font-weight: 800; line-height: 1.05; margin: 2px 0 6px; }
+.gp-oc .gp-oc-t { height: 10px; }
+.gp-oc .gp-oc-s { font-size: 12.5px; margin: 6px 0 8px; }
+.gp-oc .gp-oc-bus { display: flex; flex-direction: column; gap: 2px; }
+.gp-oc .gp-oc-n { margin-top: auto; padding-top: 6px; }
+/* modo automático: todos os gráficos numa tela só (colunas conforme a quantidade) */
+.gp-auto .gp-grid { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-flow: row dense; }
+.gp-auto .gp-oc .gp-oc-v { font-size: clamp(34px, 4.2vw, 84px); }
+.gp-auto .gp-oc .gp-oc-n { display: none; }
+.gp-auto .gp-card { overflow: hidden; }
+.gp-auto .gp-donut-wrap { min-height: 0; } .gp-auto .gp-donut { max-height: 100%; }
+/* filtro de BU da visão operacional */
+.op-bu { border-right: 0; margin: 0 0 10px; padding: 0; }
+body.apresentacao .op-bu { display: none; }
+/* modo automático em telas baixas (notebook): tudo numa tela, mais compacto */
+.gp-auto .gp-donut-wrap { overflow: hidden; align-items: center; }
+@media (max-height: 900px) {
+    .auto-ger { padding: 12px 20px 64px; } .auto-ger-topo { margin-bottom: 8px; }
+    .gp-auto .gp-heads { gap: 10px; margin-bottom: 10px; }
+    .gp-auto .gp-head { padding: 8px 14px; } .gp-auto .gp-head-r { font-size: 12px; }
+    .gp-auto .gp-head-v { font-size: 34px; margin: 0 0 4px; } .gp-auto .gp-head-t { height: 6px; }
+    .gp-auto .gp-head-s { font-size: 11.5px; -webkit-line-clamp: 2; }
+    .gp-auto .gp-grid { gap: 10px; } .gp-auto .gp-card { padding: 10px 14px; } .gp-auto .gp-card h3 { font-size: 15px; margin-bottom: 4px; }
+    .gp-auto .gp-leg-h { display: none; }
+    .gp-auto .gp-leg, body .gp-auto .gp-leg { font-size: 13px; gap: 2px; } .gp-auto .gp-leg strong { font-size: 1.05em; }
+    .gp-auto .gp-donut, body.apresentacao .gp-auto .gp-donut { width: 88px; height: 88px; }
+    .gp-auto .gp-oc .gp-oc-v { font-size: 40px; } .gp-auto .gp-oc .gp-oc-s { margin: 4px 0; }
+    .gp-auto .gp-hb { margin-bottom: 4px; } .gp-auto .gp-hb-r { font-size: 13px; }
+    .gp-auto .gp-cl-l { padding: 1px 0; font-size: 13px; } .gp-auto .gp-val { font-size: 12px; } .gp-auto .gp-rot { font-size: 11px; }
+    body.apresentacao .gp-auto .gp-cl-l { font-size: 13px; gap: 8px; } body.apresentacao .gp-auto .gp-cl-t { height: 14px; } body.apresentacao .gp-auto .gp-cl-l strong { font-size: 15px; }
+    body.apresentacao .gp-auto .gp-leg li { line-height: 1.25; }
+}

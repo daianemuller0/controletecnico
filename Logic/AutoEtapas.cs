@@ -28,8 +28,8 @@ public static class AutoEtapas
     public static readonly (string Chave, string Rotulo)[] Graficos =
     {
         ("cartoes", "Cartões de destaque (ocupação, dias de campo, documentos)"), ("situacao", "Situação da equipe (rosca)"),
-        ("ocupbu", "Ocupação da BU (HSA, HCHL, HPU)"), ("ocuptec", "Ocupação por técnico"),
-        ("semanas", "Ocupação das próximas 8 semanas"), ("meses", "Viagens e dias de campo por mês"), ("classificacao", "Viagens por classificação (NB, AFM, SV…)"),
+        ("ocupbu", "Ocupação da BU (pela BU da viagem)"), ("ocuptec", "Ocupação da equipe (% geral dos técnicos)"),
+        ("semanas", "Ocupação da equipe por semana/mês"), ("meses", "Viagens e dias de campo por mês"), ("classificacao", "Viagens por classificação (NB, AFM, SV…)"),
         ("clientes", "Clientes com mais dias de atendimento"), ("docs", "Saúde documental"), ("transporte", "Meio de transporte"),
     };
 

@@ -560,7 +560,7 @@ public sealed partial class Servicos
             Db.Usuarios.Onde(x => x.Papel == Roles.Admin && x.Ativo && x.Id != u.Id).Count == 0)
             erros.Add("Deve existir ao menos um administrador ativo.");
         u.Bus = string.Join(",", Ator.LerBus(u.Bus));
-        u.BuPadrao = Vocab.BuValida((u.BuPadrao ?? "").Trim().ToUpperInvariant()) ? u.BuPadrao!.Trim().ToUpperInvariant() : "";
+        u.BuPadrao = (u.BuPadrao ?? "").Trim() == BuTodas ? BuTodas : string.Join(",", Ator.LerBus((u.BuPadrao ?? "").ToUpperInvariant()));
         if (u.AutorizaHsa && (u.Papel is Roles.Tecnico or Roles.Consulta || !(string.IsNullOrEmpty(u.Bus) || Ator.LerBus(u.Bus).Contains(Vocab.BuPadrao))))
             erros.Add("Quem autoriza os técnicos da HSA precisa ser da HSA e ter um perfil que edite viagens.");
         u.Idioma = u.Idioma is "es" ? "es" : "pt";
@@ -618,18 +618,31 @@ public sealed partial class Servicos
         Auditar(ator, "usuario.senha", "usuario", u.Id, "Senha alterada pelo próprio usuário");
     }
 
-    /// <summary>BU com que a agenda da pessoa abre (vazio = todas).</summary>
-    public string BuPadrao(Ator ator) => Db.Usuarios.Obter(ator.Login)?.BuPadrao is { Length: > 0 } b && Vocab.BuValida(b) && ator.VeBu(b) ? b : "";
+    /// <summary>Marca de "todas as BUs" escolhida pela própria pessoa (vazio = automático: as BUs da pessoa).</summary>
+    public const string BuTodas = "*";
 
-    /// <summary>A própria pessoa escolhe a BU padrão da agenda (vazio = todas).</summary>
-    public void DefinirBuPadrao(Ator ator, string? bu)
+    /// <summary>BUs com que a agenda, a lista de técnicos e a visão operacional abrem (lista vazia = todas), na ordem HSA, HCHL, HPU.
+    /// Sem escolha gravada: quem tem BUs definidas abre nelas (ex.: HCHL e HPU) e vê as outras a um clique; quem não tem, abre em todas.</summary>
+    public List<string> BusPadrao(Ator ator)
     {
-        bu = (bu ?? "").Trim().ToUpperInvariant();
-        if (bu != "" && (!Vocab.BuValida(bu) || !ator.VeBu(bu))) throw new ValidacaoException("BU inválida.");
+        var visiveis = Vocab.Bus.Select(b => b.Cod).Where(ator.VeBu).ToList();
+        var cfg = (Db.Usuarios.Obter(ator.Login)?.BuPadrao ?? "").Trim();
+        var sel = cfg == BuTodas ? new List<string>() : cfg == "" ? (ator.VeTodasBus ? new List<string>() : ator.BusEditaveis()) : Ator.LerBus(cfg).ToList();
+        sel = visiveis.Where(sel.Contains).ToList();
+        return sel.Count == visiveis.Count ? new() : sel;
+    }
+
+    /// <summary>A própria pessoa escolhe as BUs padrão (uma ou mais; nenhuma = todas).</summary>
+    public void DefinirBusPadrao(Ator ator, IEnumerable<string>? bus)
+    {
+        var l = (bus ?? Array.Empty<string>()).Select(b => (b ?? "").Trim().ToUpperInvariant()).Where(b => b != "").Distinct().ToList();
+        if (l.Any(b => !Vocab.BuValida(b) || !ator.VeBu(b))) throw new ValidacaoException("BU inválida.");
+        var visiveis = Vocab.Bus.Select(b => b.Cod).Where(ator.VeBu).ToList();
+        var valor = l.Count == 0 || visiveis.All(l.Contains) ? BuTodas : string.Join(",", visiveis.Where(l.Contains));
         var u = Db.Usuarios.Obter(ator.Login) ?? throw new ValidacaoException("Usuário não encontrado.");
-        if (u.BuPadrao == bu) return;
-        u.BuPadrao = bu; Db.Usuarios.Salvar(u, ator.Login);
-        Auditar(ator, "usuario.bupadrao", "usuario", u.Id, $"BU padrão da agenda: {(bu == "" ? "todas" : bu)}");
+        if (u.BuPadrao == valor) return;
+        u.BuPadrao = valor; Db.Usuarios.Salvar(u, ator.Login);
+        Auditar(ator, "usuario.bupadrao", "usuario", u.Id, $"BUs padrão: {(valor == BuTodas ? "todas" : valor)}");
     }
 
     /// <summary>Recarrega os dados fictícios (apaga os operacionais e semeia de novo).</summary>

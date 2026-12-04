@@ -351,7 +351,23 @@ else if (_aba == "importar" && _pode)
         _ator = await Sessao.AtorAsync(); _pode = _ator.Pode(Perm.EditarClientes);
         _ref = DotNetObjectReference.Create(this);
         Sessao.Mudou += Ao; Job.Mudou += AoJob;
+        LerFiltros();
         Carregar();
+    }
+    // filtros (abas, busca, "somente ativos", cliente, país, estado, ordem): continuam valendo ao ir para outra tela e voltar
+    private void LerFiltros()
+    {
+        var f = Sessao.ClientesFiltro; if (f.Count == 0) return;
+        string G(string k, string padrao = "") => f.TryGetValue(k, out var v) ? v : padrao;
+        _aba = G("aba", _aba) is "clientes" or "plantas" ? G("aba", _aba) : _aba;
+        _buscaCli = G("buscaCli"); _buscaPl = G("buscaPl"); _fCli = G("cli"); _fPais = G("pais"); _fUf = G("uf"); _chip = G("chip"); _ordem = G("ordem", _ordem);
+        _soAtivosCli = G("ativosCli") == "1"; _soAtivosPl = G("ativosPl") == "1";
+    }
+    private void GuardarFiltros()
+    {
+        var f = Sessao.ClientesFiltro;
+        f["aba"] = _aba; f["buscaCli"] = _buscaCli; f["buscaPl"] = _buscaPl; f["cli"] = _fCli; f["pais"] = _fPais; f["uf"] = _fUf; f["chip"] = _chip; f["ordem"] = _ordem;
+        f["ativosCli"] = _soAtivosCli ? "1" : "0"; f["ativosPl"] = _soAtivosPl ? "1" : "0";
     }
     private void Ao() => InvokeAsync(StateHasChanged);
 
@@ -655,5 +671,5 @@ else if (_aba == "importar" && _pode)
         await JS.InvokeVoidAsync("app.baixarTexto", "erros_importacao.csv", "text/csv;charset=utf-8", Importador.ErrosCsvTexto(_res), true);
     }
 
-    public void Dispose() { Sessao.Mudou -= Ao; Job.Mudou -= AoJob; try { _ = JS.InvokeVoidAsync("app.mapa.destruir", "mapa-planta"); } catch { } _ref?.Dispose(); }
+    public void Dispose() { GuardarFiltros(); Sessao.Mudou -= Ao; Job.Mudou -= AoJob; try { _ = JS.InvokeVoidAsync("app.mapa.destruir", "mapa-planta"); } catch { } _ref?.Dispose(); }
 }

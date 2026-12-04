@@ -33,6 +33,12 @@ public sealed class Sessao
     public sealed record FiltroIndicadores(DateTime De, DateTime Ate, string Atalho, List<string> Tecnicos, List<string>? Bus = null);
     public FiltroIndicadores? Indicadores { get; set; }
 
+    /// <summary>BUs escolhidas na Visão operacional (null = ainda não escolheu: valem as BUs padrão do usuário).</summary>
+    public List<string>? OpBus { get; set; }
+
+    /// <summary>Filtros da tela Clientes e plantas (continuam valendo ao ir para outra tela e voltar).</summary>
+    public Dictionary<string, string> ClientesFiltro { get; } = new();
+
     /// <summary>Filtros da Agenda: continuam valendo ao ir para outra tela e voltar (zeram ao sair do programa).</summary>
     public FiltroAgenda? Agenda { get; set; }
     public sealed class FiltroAgenda

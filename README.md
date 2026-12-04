@@ -20,9 +20,11 @@ mesmo design system CSS (`wwwroot/app.css` herdado + `wwwroot/tecnico.css`).
   - A administradora vê os pedidos em **Controladoria e viagens → Autorizações HSA** e no topo da viagem: **Autorizar** (a viagem volta ao status pedido, se não houver conflito) ou **Recusar** (com motivo).
   - Técnico já autorizado não pede de novo; incluir outro técnico da HSA pede outra autorização. Tudo fica no histórico da viagem.
   - Quem é a administradora: em Administração → Usuários, marque **Administradora da HSA** (precisa ser da HSA). Sem ninguém marcado, o Administrador autoriza.
-* **Agenda com filtro de BU**: botões *Todas as BUs · HSA · HCHL · HPU* (filtra pela BU da ficha do técnico). Cada usuário tem uma **BU padrão** (★):
-  a agenda abre nela e as outras ficam a um clique. Troca em **Tornar padrão** na própria agenda ou em Administração → Usuários.
-* **Técnicos com filtro de BU**: os mesmos botões (com a quantidade de técnicos ativos de cada BU) e a mesma BU padrão da agenda.
+* **Filtro de BU na Agenda, em Técnicos e na Visão operacional**: botões *Todas as BUs · HSA · HCHL · HPU* (filtra pela BU da ficha do técnico).
+  Cada usuário tem **uma ou mais BUs padrão** (★): as três telas abrem nelas e as outras ficam a um clique. Troca em **Tornar padrão**
+  (salva as BUs marcadas no momento) ou em Administração → Usuários → BUs padrão. Sem escolha, abre nas BUs da pessoa: a administradora
+  da HCHL com as BUs HCHL e HPU abre em HCHL + HPU e vê a HSA clicando em HSA. Na Visão operacional o filtro vale também para os indicadores.
+* **Técnicos**: os botões mostram a quantidade de técnicos ativos de cada BU.
   O filtro vale para as abas Equipe, Vencimentos e Requisitos e aptidão.
 
 ## Base de dados compartilhada
@@ -165,9 +167,13 @@ Na parte de baixo da Visão operacional há um painel visual para a diretoria, c
   - Contam só **técnicos de campo** que não sejam trainee, e só entre o **início na Howden** e a **data de saída** da ficha.
   - Contam só os **dias úteis da jornada de cada técnico**; feriados ficam de fora e férias, folgas e afastamentos tiram o dia da base.
   - Com filtro de **BU**, a ocupação usa os técnicos da BU de registro da ficha. Viagens, transporte e classificação usam a BU de origem da viagem.
-  - A ocupação aparece separada em **Ocupação da BU** (cartão do topo e barras HSA / HCHL / HPU) e **Ocupação por técnico** (cada técnico de campo, do mais ocupado ao menos ocupado), pela mesma regra.
+  - **Ocupação da BU** (cartão do topo e gráfico): vem da **BU cadastrada na viagem** — técnico-dias ocupados em viagens da BU (com técnicos de qualquer BU, ex.: técnico da HSA numa viagem da HCHL conta na HCHL) ÷ técnico-dias úteis da equipe da BU. Compromisso sem viagem conta na BU do técnico.
+  - **Ocupação da equipe** (ao lado): % geral dos técnicos da BU (pela ficha), em viagens de qualquer BU.
   - A ocupação conta **até hoje**: num período que já começou (ex.: "Este mês"), os dias que ainda não chegaram ficam fora da conta. O cartão mostra também a ocupação "com o planejado até o fim do período". Período todo no futuro ("Próximos 30 dias", mês que vem) é previsão e conta o planejado.
-  - No **Modo automático**, os Indicadores gerenciais passam **uma BU por vez: primeiro HSA, depois HCHL, depois HPU** (só as BUs que a pessoa enxerga).
+  - No **Modo automático**, os Indicadores gerenciais passam **uma BU por vez: primeiro HSA, depois HCHL, depois HPU**, cada BU com **todos os gráficos numa tela só**.
+    Quem é da HCHL/HPU vê só as próprias BUs (sem a HSA); quem não tem restrição de BU vê as três. Em Administração → Apresentação escolha
+    quais gráficos aparecem e a ordem (setas ↑ ↓); quanto menos gráficos, maiores ficam.
+  - **Clientes e plantas**: os filtros (busca, somente ativos, cliente, país, estado, ordem) continuam valendo ao trocar de tela e voltar.
   - Cada BU é dividida em **partes** que cabem na tela sem apertar os gráficos: em tela grande ou TV, cartões + 2 linhas de gráficos por parte; em notebook ou navegador fora da tela cheia (altura < 760 px), cartões + 1 linha. O subtítulo mostra "parte 1 de 2".
 - **Dias de campo** = técnico-dias com atendimento ou deslocamento planejado/confirmado, de todos os técnicos e em todos os dias.
 - **Período na empresa** (início na Howden e data de saída da ficha): fora desse período o técnico não conta em **nenhum** indicador.

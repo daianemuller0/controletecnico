@@ -13,12 +13,6 @@
             <label class="gp-per-f">@L["Mês"]<input type="month" value="@(_atalho == "mesesc" ? _de.ToString("yyyy-MM") : "")" @onchange="EscolherMes" /></label>
             <label class="gp-per-f">@L["De"]<input type="date" value="@_de.ToString("yyyy-MM-dd")" @onchange="@(e => Datas(e.Value?.ToString(), null))" /></label>
             <label class="gp-per-f">@L["Até"]<input type="date" value="@_ate.ToString("yyyy-MM-dd")" @onchange="@(e => Datas(null, e.Value?.ToString()))" /></label>
-            @if (Bus.Count > 1)
-            {
-                <span class="gp-bu" role="group" aria-label="BU">
-                    @foreach (var b in Bus) { <button type="button" class="chip @(_buFiltro.Contains(b) ? "active" : "")" @onclick="() => AlternarBu(b)">@b</button> }
-                </span>
-            }
             <div class="gp-tec">
                 <button type="button" class="chip @(_tecFiltro.Count > 0 ? "active" : "")" @onclick="() => _popTec = !_popTec">@Icons.Svg("users")@(_tecFiltro.Count == 0 ? L["Técnicos (todos)"] : _tecFiltro.Count == 1 ? Snap.Tecnico(_tecFiltro.First())?.Nome : L.F("{0} técnicos", _tecFiltro.Count))</button>
                 @if (_popTec)
@@ -41,14 +35,14 @@
     }
 
     @if (Ver("cartoes")) {<div class="gp-heads">
-        @Head(_buFiltro.Count == 1 ? L.F("Ocupação da BU {0}", _buFiltro.First()) : L["Ocupação da BU"], $"{_ocup:0}%", (OcupAteHoje ? L.F("Até hoje ({0}) · com o planejado até {1}: {2}%", _fimOcup.ToString("dd/MM"), _ate.ToString("dd/MM"), _ocupPrev.ToString("0")) + " — " : "") + (_ocupBu.Count > 1 ? string.Join(" · ", _ocupBu.Select(b => $"{b.bu} {b.pct:0}%")) + " — " : "") + L["Técnico-dias ocupados (planta, viagem e compromissos) ÷ técnico-dias úteis na empresa, sem feriados e sem o que fica fora da conta (férias, folgas, afastamentos, compromisso pessoal)"] + (_trainees > 0 ? " · " + L.F("sem {0} trainee(s)", _trainees) : ""), "#0369a1", _ocup)
+        @Head(_buFiltro.Count == 1 ? L.F("Ocupação da BU {0}", _buFiltro.First()) : L["Ocupação da BU"], $"{_ocupBuTot:0}%", (OcupAteHoje ? L.F("Até hoje ({0}) · com o planejado até {1}: {2}%", _fimOcup.ToString("dd/MM"), _ate.ToString("dd/MM"), _ocupBuPrev.ToString("0")) + " — " : "") + L["Técnico-dias ocupados em viagens da BU (pela BU cadastrada na viagem) ÷ técnico-dias úteis da equipe da BU, sem feriados e sem o que fica fora da conta (férias, folgas, afastamentos, compromisso pessoal)"] + (_trainees > 0 ? " · " + L.F("sem {0} trainee(s)", _trainees) : ""), "#0369a1", _ocupBuTot)
         @Head(L["Dias de campo"], _diasCampo.ToString("N0"), L["Técnico-dias com atendimento ou deslocamento (todos os técnicos e todos os dias)"], "#004785", null)
         @Head(L["Viagens no período"], _nViagens.ToString("N0"), L.F("{0} realizada(s) · {1} em andamento ou prevista(s)", _nRealizadas, _nViagens - _nRealizadas), "#d9822b", null)
         @Head(L["Documentos em dia (hoje)"], $"{_docOk:0}%", L.F("{0} de {1} válidos", _docs.Valido + _docs.SemVenc, _docs.Total), _docOk >= 90 ? "#1f9254" : _docOk >= 75 ? "#b7791f" : "#c0392b", _docOk)
     </div>}
 
-    <div class="gp-grid">
-        @if (Ver("situacao")) {<div class="gp-card">
+    <div class="gp-grid" style="@Colunas()">
+        @if (Ver("situacao")) {<div class="gp-card" style="@O("situacao")">
             <h3>@L["Situação da equipe agora"]</h3>
             <div class="gp-donut-wrap">
                 @Donut(_situacao.Select(x => (x.rot, x.cor, (double)x.n)).ToList(), _estados.Count.ToString(), L["técnicos"])
@@ -56,31 +50,15 @@
             </div>
         </div>}
 
-        @if (Ver("ocupbu") && _ocupBu.Count > 1) {<div class="gp-card">
-            <h3>@L["Ocupação da BU"] <span class="hint">@(OcupAteHoje ? L.F("até hoje ({0})", _fimOcup.ToString("dd/MM")) : L["no período"])</span></h3>
-            @foreach (var b in _ocupBu)
-            {
-                <div class="gp-hb" title="@L.F("{0}: {1} de {2} técnico-dias úteis ocupados", b.bu, b.oc, b.dias)"><div class="gp-hb-r"><span><strong>@b.bu</strong> <span class="muted">@L[Vocab.Bus.First(x => x.Cod == b.bu).Nome.Split('—').Last().Trim()]</span></span><strong>@b.pct.ToString("0")%</strong></div><div class="gp-hb-t"><span style="width:@Pct(b.pct);background:@CorOcup(b.pct)"></span></div></div>
-            }
-            <p class="muted sm">@L["Técnicos de campo pela BU da ficha (sem trainees)."]</p>
+        @if (Ver("ocupbu")) {<div class="gp-card gp-oc" style="@O("ocupbu")">
+            @OcupCard(L["Ocupação da BU"], _ocupBuTot, _ocupBu, L["Pela BU cadastrada na viagem: técnico-dias em viagens da BU (com técnicos de qualquer BU) ÷ técnico-dias úteis da equipe da BU."])
         </div>}
 
-        @if (Ver("ocuptec")) {<div class="gp-card gp-largo gp-ocuptec">
-            <h3>@L["Ocupação por técnico"] <span class="hint">@(OcupAteHoje ? L.F("até hoje ({0}) · {1} técnico(s)", _fimOcup.ToString("dd/MM"), _ocupTec.Count) : L.F("no período · {0} técnico(s)", _ocupTec.Count))</span></h3>
-            @if (_ocupTec.Count == 0) { <p class="muted">@L["Nenhum técnico de campo no período."]</p> }
-            <div class="gp-ot-lista">
-                @foreach (var t in _ocupTec)
-                {
-                    <div class="gp-ot" title="@L.F("{0}: {1} de {2} dia(s) úteis ocupados", t.nome, t.oc, t.dias)">
-                        <span class="gp-ot-n">@t.nome@if (_ocupBu.Count > 1 || (_buFiltro.Count != 1 && Bus.Count > 1)) {<span class="bu-tag">@t.bu</span>}</span>
-                        <span class="gp-ot-t"><span style="width:@Pct(t.pct);background:@CorOcup(t.pct)"></span></span>
-                        <strong class="gp-ot-v">@t.pct.ToString("0")%</strong>
-                    </div>
-                }
-            </div>
+        @if (Ver("ocuptec")) {<div class="gp-card gp-oc" style="@O("ocuptec")">
+            @OcupCard(L["Ocupação da equipe"], _ocupEqTot, _ocupEq, L["Técnicos de campo pela BU da ficha (sem trainees), em viagens de qualquer BU: técnico-dias ocupados ÷ técnico-dias úteis."])
         </div>}
 
-        @if (Ver("semanas")) {<div class="gp-card gp-largo">
+        @if (Ver("semanas")) {<div class="gp-card gp-largo" style="@O("semanas")">
             <h3>@(_porMes ? L["Ocupação da equipe por mês"] : L["Ocupação da equipe por semana"]) <span class="hint">@L["% de técnico-dias úteis no período"]</span></h3>
             <div class="gp-barras" role="img" aria-label="@L["Ocupação no período"]">
                 @foreach (var s in _faixas)
@@ -100,7 +78,7 @@
             <div class="gp-leg-h"><span><i style="background:@Vocab.Cor(Vocab.EvAtendimento)"></i>@L["Atendimento"]</span><span><i style="background:@Vocab.Cor(Vocab.EvIda)"></i>@L["Viagem (deslocamento e estadia)"]</span><span><i style="background:@Vocab.Cor(Vocab.EvBloqueio)"></i>@L["Compromissos"]</span><span><i class="hat"></i>@L["Rascunho (ainda não confirmado)"]</span></div>
         </div>}
 
-        @if (Ver("meses")) {<div class="gp-card gp-largo">
+        @if (Ver("meses")) {<div class="gp-card gp-largo" style="@O("meses")">
             <h3>@(_porMes ? L["Viagens e dias de campo por mês"] : L["Viagens e dias de campo por semana"]) <span class="hint">@L["no período"]</span></h3>
             <div class="gp-barras gp-duplas">
                 @foreach (var m in _faixas)
@@ -118,7 +96,7 @@
             <div class="gp-leg-h"><span><i style="background:#004785"></i>@L["Viagens que começam"]</span><span><i style="background:#7ec3a0"></i>@L["Dias de campo (técnico-dias)"]</span></div>
         </div>}
 
-        @if (Ver("classificacao")) {<div class="gp-card gp-largo gp-classif">
+        @if (Ver("classificacao")) {<div class="gp-card gp-largo gp-classif" style="@O("classificacao")">
             <h3>@L["Viagens por classificação"] <span class="hint">@L.F("viagens que começam no período · {0} no total", _classif.Sum(x => x.real + x.and + x.prev))</span></h3>
             @if (_classif.Sum(x => x.real + x.and + x.prev) == 0) { <p class="muted">@L["Nenhuma viagem começa neste período."]</p> }
             <div class="gp-cl">
@@ -136,7 +114,7 @@
             <div class="gp-leg-h"><span><i style="background:#1f9254"></i>@L["Realizadas (concluídas)"]</span><span><i style="background:#0369a1"></i>@L["Em andamento"]</span><span><i style="background:#9fb3c8"></i>@L["Previstas (rascunho, planejada, confirmada)"]</span><span class="muted">@L["Canceladas não contam"]</span></div>
         </div>}
 
-        @if (Ver("clientes")) {<div class="gp-card">
+        @if (Ver("clientes")) {<div class="gp-card" style="@O("clientes")">
             <h3>@L["Clientes com mais dias de atendimento"] <span class="hint">@L["no período"]</span></h3>
             @if (_clientes.Count == 0) { <p class="muted">@L["Nenhum atendimento no período."]</p> }
             @foreach (var c in _clientes)
@@ -145,7 +123,7 @@
             }
         </div>}
 
-        @if (Ver("docs")) {<div class="gp-card">
+        @if (Ver("docs")) {<div class="gp-card" style="@O("docs")">
             <h3>@L["Saúde documental"] <span class="hint">@L["hoje"]</span></h3>
             <div class="gp-pilha-h" role="img" aria-label="@L["Situação dos documentos"]">
                 @if (_docs.Total > 0)
@@ -162,7 +140,7 @@
             </ul>
         </div>}
 
-        @if (Ver("transporte")) {<div class="gp-card">
+        @if (Ver("transporte")) {<div class="gp-card" style="@O("transporte")">
             <h3>@L["Meio de transporte"] <span class="hint">@L["trechos no período"]</span></h3>
             @if (_modais.Sum(x => x.n) == 0) { <p class="muted">@L["Sem trechos no período."]</p> }
             else
@@ -186,12 +164,26 @@
     /// <summary>Quais blocos mostrar (null = todos). Chaves em AutoEtapas.Graficos.</summary>
     [Parameter] public HashSet<string>? Mostrar { get; set; }
     private bool Ver(string k) => Mostrar is null || Mostrar.Contains(k);
-    /// <summary>BUs que a pessoa acessa (botões do filtro de BU).</summary>
+    /// <summary>BUs que a pessoa acessa.</summary>
     [Parameter] public List<string> Bus { get; set; } = new();
+    /// <summary>BUs escolhidas no filtro da Visão operacional (vazio = todas).</summary>
+    [Parameter] public HashSet<string>? BuSel { get; set; }
+    /// <summary>Ordem dos gráficos (chaves de AutoEtapas.Graficos); null = ordem padrão.</summary>
+    [Parameter] public List<string>? Ordem { get; set; }
+    private string O(string k) => Ordem is null ? "" : $"order:{(Ordem.IndexOf(k) is var i && i >= 0 ? i : 99)}";
+    /// <summary>Modo automático: tudo numa tela só; colunas conforme a quantidade de gráficos.</summary>
+    private string Colunas()
+    {
+        if (!Auto) return "";
+        var largos = new[] { "semanas", "meses", "classificacao" };
+        var un = AutoEtapas.Graficos.Select(g => g.Chave).Where(k => k != "cartoes" && Ver(k)).Sum(k => largos.Contains(k) ? 2 : 1);
+        var linhas = un <= 4 ? 1 : un <= 8 ? 2 : 3;
+        var cols = Math.Max(Math.Min(un, 3), (int)Math.Ceiling(un / (double)linhas));
+        return $"--cols:{cols}";
+    }
     /// <summary>Modo automático: mostra só esta BU (a apresentação passa HSA, HCHL e HPU, uma de cada vez).</summary>
     [Parameter] public string? BuFixa { get; set; }
     private HashSet<string> _buFiltro = new();
-    private void AlternarBu(string b) { if (!_buFiltro.Remove(b)) _buFiltro.Add(b); Calcular(); }
     /// <summary>Quais viagens entram nas contagens. Nulo = todas.</summary>
     [Parameter] public Func<Viagem, bool>? VeViagem { get; set; }
 
@@ -251,17 +243,18 @@
     private bool OcupAteHoje => _fimOcup < _ate; private int _diasCampo, _trainees, _nViagens, _nRealizadas;
     private List<(string nome, int real, int and, int prev)> _classif = new(); private int _maxClassif = 1;
     // ocupação separada: por técnico e por BU (mesma regra do cartão: técnico-dias ocupados ÷ técnico-dias úteis)
-    private List<(string nome, string bu, int oc, int dias, double pct)> _ocupTec = new();
-    private List<(string bu, int oc, int dias, double pct)> _ocupBu = new();
+    // ocupação da BU: pela BU cadastrada na viagem; da equipe: pela BU da ficha do técnico
+    private List<(string bu, int oc, int dias, double pct)> _ocupBu = new(), _ocupEq = new();
+    private double _ocupBuTot, _ocupEqTot, _ocupBuPrev;
     private static string CorOcup(double p) => p >= 85 ? "#c0392b" : p >= 60 ? "#0369a1" : p >= 30 ? "#7ec3a0" : "#9fb3c8";
 
     protected override void OnParametersSet()
     {
-        if (Auto) _buFiltro = string.IsNullOrEmpty(BuFixa) ? new() : new() { BuFixa };
+        _buFiltro = Auto ? (string.IsNullOrEmpty(BuFixa) ? new() : new() { BuFixa }) : (BuSel ?? new()).ToHashSet();
         if (_atalho == "")
         {
             // volta com o período e os técnicos que a pessoa tinha escolhido (vale enquanto estiver no programa)
-            if (!Auto && Sessao.Indicadores is { } f) { _de = f.De; _ate = f.Ate; _atalho = f.Atalho; _tecFiltro = f.Tecnicos.ToHashSet(); _buFiltro = (f.Bus ?? new()).Where(Bus.Contains).ToHashSet(); Calcular(); return; }
+            if (!Auto && Sessao.Indicadores is { } f) { _de = f.De; _ate = f.Ate; _atalho = f.Atalho; _tecFiltro = f.Tecnicos.ToHashSet(); Calcular(); return; }
             Atalho("mes"); return;            // modo automático: sempre o mês corrente
         }
         Calcular();
@@ -281,10 +274,12 @@
         // ocupação: técnicos de campo, só nos dias em que estavam na empresa (início/saída da ficha);
         // trainees não entram (nem no numerador nem no denominador)
         var campoTec = Snap.Tecnicos.Values.Where(t => Vocab.SempreDisponivel(t.Perfil) && Sel(t.Id) && BuTec(t)).ToList();
-        var ocup = campoTec.Where(t => !t.Trainee).ToDictionary(t => t.Id);
+        // técnicos de campo de qualquer BU (a ocupação da BU conta também o técnico de outra BU que está numa viagem dela)
+        var ocupTodos = Snap.Tecnicos.Values.Where(t => Vocab.SempreDisponivel(t.Perfil) && Sel(t.Id) && !t.Trainee).ToDictionary(t => t.Id);
+        var ocup = ocupTodos.Values.Where(BuTec).ToDictionary(t => t.Id);
         _trainees = campoTec.Count(t => t.Trainee && t.Ativo);
         // compromissos "fora da conta" (férias, folgas, afastamentos, compromisso pessoal… mesmo a confirmar) tiram o dia da base do técnico
-        var ausencias = Eventos.Where(e => e.Fonte == "ind" && Vocab.ModoOcupacao(e.ChaveTipo) == Vocab.OcupAusente && e.Status != "cancelado" && e.Fim > u0 && e.Ini < u1 && ocup.ContainsKey(e.TecnicoId))
+        var ausencias = Eventos.Where(e => e.Fonte == "ind" && Vocab.ModoOcupacao(e.ChaveTipo) == Vocab.OcupAusente && e.Status != "cancelado" && e.Fim > u0 && e.Ini < u1 && ocupTodos.ContainsKey(e.TecnicoId))
             .GroupBy(e => e.TecnicoId).ToDictionary(g => g.Key, g => g.ToList());
         bool Ausente(string tecId, DateTime d)
         {
@@ -309,7 +304,7 @@
             && (e.ViagemId == "" ? _buFiltro.Count == 0 : visiveis.Contains(e.ViagemId))).ToList();
         // ocupação: planta, viagem e compromissos que ocupam (Agenda → Cores e ocupação), de qualquer viagem, dos técnicos que contam
         var evOc = todosEv.Where(e => e.Status != "cancelado" && (!e.EhIndisp || (e.Fonte == "ind" && Vocab.ModoOcupacao(e.ChaveTipo) == Vocab.OcupOcupado))
-            && e.Fim > u0 && e.Ini < u1 && ocup.ContainsKey(e.TecnicoId)).ToList();
+            && e.Fim > u0 && e.Ini < u1 && ocupTodos.ContainsKey(e.TecnicoId)).ToList();
         // técnico-dias de um dia: (atendimento, viagem, compromisso, provisório)
         (int at, int des, int comp, int prov) Dia(DateTime d, List<Evento> lista, bool soNaEmpresa = false)
         {
@@ -362,26 +357,39 @@
         _diasCampo = volume; _ocup = utilTot == 0 ? 0 : 100.0 * campoTot / utilTot;
         _ocupPrev = utilPrev == 0 ? 0 : 100.0 * campoPrev / utilPrev;
 
-        // ocupação por técnico: dias úteis em que ele estava na empresa (base) e, desses, os ocupados
+        // ocupação da BU e da equipe: cada técnico-dia útil (na empresa, sem feriado nem ausência) conta na equipe da BU da ficha;
+        // se ocupado, o dia conta também para a BU do compromisso: a da viagem (sem viagem: a do técnico)
         var ocPorTec = evOc.Where(e => e.Bloqueia).GroupBy(e => e.TecnicoId).ToDictionary(g => g.Key, g => g.ToList());
-        _ocupTec = new();
-        foreach (var t in ocup.Values)
+        string BuEv(Evento e) => e.ViagemId != "" && Snap.Viagem(e.ViagemId) is { } vv ? Vocab.BuDe(vv) : Vocab.BuDe(Snap.Tecnico(e.TecnicoId));
+        (Dictionary<string, (int oc, int dias)> eq, Dictionary<string, int> porBu) Ocupacao(DateTime fim)
         {
-            int baseD = 0, oc = 0; ocPorTec.TryGetValue(t.Id, out var l);
-            for (var d = _de; d <= _fimOcup; d = d.AddDays(1))
+            var eq = Vocab.Bus.ToDictionary(b => b.Cod, _ => (oc: 0, dias: 0)); var porBu = Vocab.Bus.ToDictionary(b => b.Cod, _ => 0);
+            foreach (var t in ocupTodos.Values)
             {
-                if (!Conta(t, d)) continue;
-                baseD++;
-                if (l is null) continue;
-                var (a, b) = Janela(d);
-                if (l.Any(e => e.Ini < b && e.Fim > a)) oc++;
+                ocPorTec.TryGetValue(t.Id, out var l); var tb = Vocab.BuDe(t); if (!eq.ContainsKey(tb)) continue;
+                for (var d = _de; d <= fim; d = d.AddDays(1))
+                {
+                    if (!Conta(t, d)) continue;
+                    var x = eq[tb]; x.dias++;
+                    if (l is not null)
+                    {
+                        var (a, b) = Janela(d);
+                        var e = l.Where(e => e.Ini < b && e.Fim > a).OrderBy(e => e.ViagemId == "" ? 1 : 0).FirstOrDefault();
+                        if (e is not null) { x.oc++; var bu = BuEv(e); if (porBu.ContainsKey(bu)) porBu[bu]++; }
+                    }
+                    eq[tb] = x;
+                }
             }
-            if (baseD > 0) _ocupTec.Add((t.Nome, Vocab.BuDe(t), oc, baseD, 100.0 * oc / baseD));
+            return (eq, porBu);
         }
-        _ocupTec = _ocupTec.OrderByDescending(x => x.pct).ThenBy(x => x.nome).ToList();
-        // ocupação da BU: soma dos técnicos de cada BU (na ordem HSA, HCHL, HPU)
-        _ocupBu = Vocab.Bus.Select(b => b.Cod).Select(b => (bu: b, l: _ocupTec.Where(x => x.bu == b).ToList()))
-            .Where(x => x.l.Count > 0).Select(x => (x.bu, x.l.Sum(y => y.oc), x.l.Sum(y => y.dias), 100.0 * x.l.Sum(y => y.oc) / Math.Max(1, x.l.Sum(y => y.dias)))).ToList();
+        var mostrar = Vocab.Bus.Select(b => b.Cod).Where(b => (Bus.Count == 0 || Bus.Contains(b)) && (_buFiltro.Count == 0 || _buFiltro.Contains(b))).ToList();
+        static double P(int a, int b) => b == 0 ? 0 : 100.0 * a / b;
+        var (eqH, buH) = Ocupacao(_fimOcup);
+        _ocupEq = mostrar.Where(b => eqH[b].dias > 0).Select(b => (b, eqH[b].oc, eqH[b].dias, P(eqH[b].oc, eqH[b].dias))).ToList();
+        _ocupBu = mostrar.Where(b => eqH[b].dias > 0 || buH[b] > 0).Select(b => (b, buH[b], eqH[b].dias, P(buH[b], eqH[b].dias))).ToList();
+        _ocupEqTot = P(_ocupEq.Sum(x => x.oc), _ocupEq.Sum(x => x.dias));
+        _ocupBuTot = P(_ocupBu.Sum(x => x.oc), _ocupBu.Sum(x => x.dias));
+        if (OcupAteHoje) { var (eqP, buP) = Ocupacao(_ate); _ocupBuPrev = P(mostrar.Sum(b => buP[b]), mostrar.Sum(b => eqP[b].dias)); } else _ocupBuPrev = _ocupBuTot;
         _maxViag = Math.Max(1, _faixas.Select(x => x.viagens).DefaultIfEmpty(0).Max()); _maxDias = Math.Max(1, _faixas.Select(x => x.dias).DefaultIfEmpty(0).Max());
 
         // clientes com mais dias de atendimento no período
@@ -435,6 +443,24 @@
             @if (pct is not null) { <div class="gp-head-t"><span style="width:@Pct(pct.Value)"></span></div> }
             <div class="gp-head-s">@sub</div>
         </div>
+    };
+
+    private RenderFragment OcupCard(string titulo, double total, List<(string bu, int oc, int dias, double pct)> lista, string nota) => __builder =>
+    {
+        <h3>@titulo <span class="hint">@(OcupAteHoje ? L.F("até hoje ({0})", _fimOcup.ToString("dd/MM")) : L["no período"])</span></h3>
+        <div class="gp-oc-v" style="color:@CorOcup(total)">@total.ToString("0")%</div>
+        <div class="gp-hb-t gp-oc-t"><span style="width:@Pct(total);background:@CorOcup(total)"></span></div>
+        <div class="gp-oc-s muted">@L.F("{0} de {1} técnico-dias úteis", lista.Sum(x => x.oc), lista.Sum(x => x.dias))</div>
+        @if (lista.Count > 1)
+        {
+            <div class="gp-oc-bus">
+                @foreach (var b in lista)
+                {
+                    <div class="gp-hb" title="@L.F("{0}: {1} de {2} técnico-dias úteis ocupados", b.bu, b.oc, b.dias)"><div class="gp-hb-r"><span><strong>@b.bu</strong> <span class="muted">@L[Vocab.Bus.First(x => x.Cod == b.bu).Nome.Split('—').Last().Trim()]</span></span><strong>@b.pct.ToString("0")%</strong></div><div class="gp-hb-t"><span style="width:@Pct(b.pct);background:@CorOcup(b.pct)"></span></div></div>
+                }
+            </div>
+        }
+        <p class="muted sm gp-oc-n">@nota</p>
     };
 
     private RenderFragment Donut(List<(string rot, string cor, double n)> itens, string centro, string legenda) => __builder =>

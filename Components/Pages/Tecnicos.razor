@@ -19,17 +19,7 @@
     </div>
 </div>
 
-@if (BusVisiveis.Count > 1)
-{
-    <div class="ag-bu tec-bu" role="group" aria-label="@L["Filtrar por BU"]">
-        <button class="chip @(_buSel.Count == 0 ? "active" : "")" @onclick="@(() => _buSel.Clear())">@L["Todas as BUs"]@if (_buPadrao == "") {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
-        @foreach (var b in BusVisiveis)
-        {
-            <button class="chip @(_buSel.Contains(b) ? "active" : "")" title="@L.F("Mostrar/ocultar os técnicos da {0}", b)" @onclick="() => AlternarBu(b)">@b <span class="chip-n">@_tecs.Count(t => t.Ativo && Vocab.BuDe(t) == b)</span>@if (_buPadrao == b) {<span class="bu-padrao" title="@L["Sua BU padrão"]">★</span>}</button>
-        }
-        @if (BuAtualTexto != _buPadrao && _buSel.Count <= 1) { <button class="btn-link sm" title="@L["A agenda e a lista de técnicos passam a abrir assim"]" @onclick="DefinirPadrao">@L["Tornar padrão"]</button> }
-    </div>
-}
+<FiltroBu Ator="_ator" Selecao="_buSel" @bind-Padrao="_buPadrao" Classe="tec-bu" OnMudou="@(() => _vTec = "")" Contagem="@(b => _tecs.Count(t => t.Ativo && Vocab.BuDe(t) == b))" />
 <div class="tabs" role="tablist">
     <button role="tab" class="tab @(_aba == "equipe" ? "active" : "")" @onclick='() => _aba = "equipe"'>@L["Equipe"] <span class="tab-badge">@TecsBu.Count(t => t.Ativo)</span></button>
     @if (_ator.Pode(Perm.EditarTecnicos))
@@ -277,17 +267,9 @@ else if (_aba == "apt")
     private IEnumerable<DocEngine.Linha> _venc => _vencTodos.Where(v => _buSel.Count == 0 || (_snap.Tecnico(v.Doc.TecnicoId) is { } t && NaBu(t)));
 
     // ---- filtro de BU (pela BU da ficha), igual ao da agenda e com a mesma BU padrão do usuário
-    private HashSet<string> _buSel = new(); private string _buPadrao = "";
-    private List<string> BusVisiveis => Vocab.Bus.Select(b => b.Cod).Where(_ator.VeBu).ToList();
+    private HashSet<string> _buSel = new(); private List<string> _buPadrao = new();
     private bool NaBu(Tecnico t) => _buSel.Count == 0 || _buSel.Contains(Vocab.BuDe(t));
     private IEnumerable<Tecnico> TecsBu => _tecs.Where(NaBu);
-    private string BuAtualTexto => _buSel.Count == 1 ? _buSel.First() : "";
-    private void AlternarBu(string b) { if (!_buSel.Remove(b)) _buSel.Add(b); if (_buSel.Count == BusVisiveis.Count) _buSel.Clear(); _vTec = ""; }
-    private void DefinirPadrao()
-    {
-        try { Svc.DefinirBuPadrao(_ator, BuAtualTexto); _buPadrao = BuAtualTexto; Sessao.Avisar(_buPadrao == "" ? L["A agenda e a lista de técnicos passam a abrir com todas as BUs."] : L.F("A agenda e a lista de técnicos passam a abrir na BU {0}.", _buPadrao)); }
-        catch (Exception ex) { Sessao.Avisar(string.Join(" ", Ui.Erros(ex)), true); }
-    }
     private string _aba = "equipe", _busca = "", _fEsp = "", _fPerfil = ""; private bool _inativos, _aOutros;   // padrão: só os ativos; o botão troca para só os inativos
     private string _vTec = "", _vCat = "", _vNorma = "", _vSt = ""; private DateTime? _vDe, _vAte;
     private string _aPlanta = "", _aServ = ""; private bool _aSo; private DateTime _aDe, _aAte;
@@ -296,7 +278,7 @@ else if (_aba == "apt")
     protected override async Task OnInitializedAsync()
     {
         _ator = await Sessao.AtorAsync(); Sessao.Mudou += Ao;
-        _buPadrao = Svc.BuPadrao(_ator); if (_buPadrao != "") _buSel = new() { _buPadrao };
+        _buPadrao = Svc.BusPadrao(_ator); _buSel = _buPadrao.ToHashSet();
         Carregar();
         var h = Tempo.ParaLocal(DateTime.UtcNow, _snap.FusoPadrao).Date; _aDe = h.AddDays(1); _aAte = h.AddDays(5);
     }
