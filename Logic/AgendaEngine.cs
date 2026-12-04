@@ -332,23 +332,12 @@ public static class AgendaEngine
         }
         else
         {
-            // Fora de viagem e de atendimento: em casa (endereço do cadastro) ou na Howden, conforme marcado.
-            // Férias/afastamento contam como "em casa".
-            var naHowden = t.LocalBase == Vocab.BaseHowden && status == Vocab.OpDisponivel;
-            if (naHowden)
-            {
-                texto = s.HowdenNome; fonte = "howden"; lat = s.HowdenLat; lon = s.HowdenLon; precisao = "exata";
-            }
-            else
-            {
-                var cid = string.Join("/", new[] { t.Cidade, t.Estado }.Where(x => !string.IsNullOrWhiteSpace(x)));
-                texto = "Em casa" + (cid == "" ? "" : $" · {cid}"); fonte = "casa";
-                if (t.CasaLat is not null) { lat = t.CasaLat; lon = t.CasaLon; precisao = Snapshot.Exata(string.IsNullOrEmpty(t.CasaGeoNivel) ? "endereco" : t.CasaGeoNivel) ? "exata" : "aproximada"; }
-                else { lat = t.OrigemLat; lon = t.OrigemLon; precisao = "aproximada"; }      // sem a casa localizada: só a cidade de origem
-            }
+            // Fora de viagem e de atendimento o técnico está sempre na base da BU dele (HSA, HCHL ou HPU).
+            var sede = s.SedeDe(t);
+            texto = sede.Nome; fonte = "howden"; lat = sede.Lat; lon = sede.Lon; precisao = "exata";
         }
         if (string.IsNullOrWhiteSpace(texto) && !lat.HasValue) fonte = "nenhum";
-        var emCasa = fonte == "casa"; var naEmpresa = fonte == "howden";
+        var naEmpresa = fonte == "howden";
 
         // ---- localização confirmada ----
         ConfirmacaoLocal? conf = s.Confirmacoes.Where(c => c.TecnicoId == t.Id && c.Quando <= (instante > agora ? agora : instante))
@@ -372,9 +361,9 @@ public static class AgendaEngine
         var motivo = status switch
         {
             Vocab.OpSemProg => "Nenhum compromisso cadastrado perto desta data: não há informação para afirmar que está livre.",
-            Vocab.OpDisponivel when naEmpresa => $"Disponível na {s.HowdenNome}.",
-            Vocab.OpDisponivel when emCasa && !mantidaFinal => "Disponível, em casa (sem programação cadastrada perto desta data).",
-            Vocab.OpDisponivel => "Disponível, em casa.",
+            Vocab.OpDisponivel when naEmpresa && !mantidaFinal => $"Disponível na {texto} (sem programação cadastrada perto desta data).",
+            Vocab.OpDisponivel when naEmpresa => $"Disponível na {texto}.",
+            Vocab.OpDisponivel => "Disponível.",
             _ => atual?.Titulo ?? "",
         };
 

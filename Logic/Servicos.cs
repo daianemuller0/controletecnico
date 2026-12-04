@@ -840,12 +840,11 @@ public sealed partial class Servicos
         ExigirTecnicoBu(ator, tecnicoId);
         ator.Exigir(Perm.ConfirmarLocal, tecnicoId);
         var tec = Db.Tecnicos.Obter(tecnicoId) ?? throw new ValidacaoException("Técnico não encontrado.");
-        // locais especiais: a posição vem SEMPRE do cadastro atual (endereço da Howden / casa do técnico)
+        // "na base": a posição vem SEMPRE do cadastro atual da base da BU do técnico ("em casa" não existe mais: vira a base)
         if (plantaId is ConfirmacaoLocal.Howden or ConfirmacaoLocal.Casa)
         {
-            var snap = Foto();
-            if (string.IsNullOrWhiteSpace(texto)) texto = plantaId == ConfirmacaoLocal.Howden ? snap.HowdenNome : "Em casa";
-            DefinirLocalBase(ator, tecnicoId, plantaId == ConfirmacaoLocal.Howden ? Vocab.BaseHowden : Vocab.BaseCasa);
+            plantaId = ConfirmacaoLocal.Howden;
+            if (string.IsNullOrWhiteSpace(texto)) texto = Foto().SedeDe(tec).Nome;
             lat = null; lon = null;
         }
         var planta = Db.Plantas.Obter(plantaId);

@@ -50,8 +50,9 @@ else
     <div class="kpi-aux muted">
         <span>@Icons.Svg("ban")@L.F("{0} indisponível(is)", _kInd.Count)</span>
         <span class="sep">·</span>
-        <span title="@L["Fora de viagem, no endereço do cadastro"]">@Icons.Svg("user")@L.F("{0} em casa", _estados.Count(e => e.LocalFonte == "casa" && e.Status == Vocab.OpDisponivel))</span>
-        <span title="@L["Fora de viagem, na empresa"]">@Icons.Svg("customers")@_estados.Count(e => e.LocalFonte == "howden") @L["na"] @_snap.HowdenNome</span>
+        <span title="@L["Fora de viagem e de atendimento: na base da BU (HSA, HCHL ou HPU)"]">@Icons.Svg("customers")@L.F("{0} na base", _estados.Count(e => e.LocalFonte == "howden" && e.Status == Vocab.OpDisponivel))
+            @{ var porBu = _estados.Where(e => e.LocalFonte == "howden" && e.Status == Vocab.OpDisponivel).GroupBy(e => Vocab.BuDe(e.Tecnico)).ToDictionary(g => g.Key, g => g.Count()); }
+            @if (porBu.Count > 1) { <span>&nbsp;(@string.Join(" · ", Vocab.Bus.Where(b => porBu.ContainsKey(b.Cod)).Select(b => $"{b.Cod} {porBu[b.Cod]}")))</span> }</span>
 
         <span class="sep">·</span>
         <span>@L.F("{0} técnico(s) ativos", _estados.Count) @(_estados.Count == 0 ? "" : L["na visão"])</span>
@@ -102,10 +103,12 @@ else
         </section>
     }
 
-    @if (_snap.HowdenLat is null && _estados.Any(e => e.LocalFonte == "howden"))
+    @foreach (var sede in _snap.Sedes.Values.Where(x => x.Lat is null))
     {
-        <div class="alert-box alert-aviso">@Icons.Svg("alert")<div><strong>@L.F("{0} técnico(s) na {1} não aparecem no mapa", _estados.Count(e => e.LocalFonte == "howden"), _snap.HowdenNome)</strong> @L["porque a empresa ainda não tem a"] <strong>@L["posição exata"]</strong> @L["cadastrada."]
-            @if (_ator.Pode(Perm.Administrar)) { <a href="/admin?aba=cfg">@L["Definir agora"]</a><span> @L["(cole o link do Google Maps da empresa)."]</span> } else { <span>@L["Peça ao administrador: Administração → Configurações → Endereço da empresa."]</span> }</div></div>
+        var n = _estados.Count(e => e.LocalFonte == "howden" && !e.ConfirmacaoVigente && _snap.SedeDe(e.Tecnico).Bu == sede.Bu);
+        if (n == 0) continue;
+        <div class="alert-box alert-aviso">@Icons.Svg("alert")<div><strong>@L.F("{0} técnico(s) na {1} não aparecem no mapa", n, sede.Nome)</strong> @L.F("porque a base da {0} ainda não tem a", sede.Bu) <strong>@L["posição exata"]</strong> @L["cadastrada."]
+            @if (_ator.Pode(Perm.Administrar)) { <span>&nbsp;</span><a href="/admin?aba=cfg">@L["Definir agora"]</a><span>&nbsp;@L["(cole o link do Google Maps da empresa)."]</span> } else { <span>@L["Peça ao administrador: Administração → Configurações → Base de cada BU."]</span> }</div></div>
     }
     <div class="op-grid">
         <section class="op-lista panel" aria-label="@L["Técnicos"]">
@@ -218,18 +221,13 @@ else
     <Dialogo Titulo="@L.F("Confirmar localização · {0}", _confirmando.Nome)" OnFechar="@(() => _confirmando = null)" Erros="_errosConf">
         <p class="muted">@L["Registra onde o técnico"] <strong>@L["está agora"]</strong>. @L["Fica separado da localização prevista pela agenda e mostra data, hora e quem informou."]</p>
         <div class="segmented conf-modo" role="group" aria-label="@L["Onde está"]">
-            <button class="@(_confPlanta == ConfirmacaoLocal.Howden ? "active" : "")" @onclick="@(() => { _confPlanta = ConfirmacaoLocal.Howden; _confTexto = ""; })">@Icons.Svg("customers")@L["Na"] @_snap.HowdenNome</button>
-            <button class="@(_confPlanta == ConfirmacaoLocal.Casa ? "active" : "")" @onclick="@(() => { _confPlanta = ConfirmacaoLocal.Casa; _confTexto = ""; })">@Icons.Svg("user")@L["Em casa"]</button>
+            <button class="@(_confPlanta == ConfirmacaoLocal.Howden ? "active" : "")" @onclick="@(() => { _confPlanta = ConfirmacaoLocal.Howden; _confTexto = ""; })">@Icons.Svg("customers")@L["Na"] @_snap.SedeDe(_confirmando).Nome</button>
             <button class="@(_confPlanta is not (ConfirmacaoLocal.Howden or ConfirmacaoLocal.Casa) ? "active" : "")" @onclick="@(() => _confPlanta = "")">@Icons.Svg("pin")@L["Numa planta / outro local"]</button>
         </div>
         @if (_confPlanta == ConfirmacaoLocal.Howden)
         {
-            @if (_snap.HowdenLat is null) { <div class="alert-box alert-aviso">@Icons.Svg("alert")<div>@L["O endereço da Howden ainda não tem a"] <strong>@L["posição exata"]</strong>@L[", então não dá para mostrar no mapa."] @if (_ator.Pode(Perm.Administrar)) { <a href="/admin?aba=cfg">@L["Definir agora"]</a> } else { <span>@L["Peça ao administrador para definir em Administração → Configurações."]</span> }</div></div> }
+            @if (_snap.SedeDe(_confirmando).Lat is null) { <div class="alert-box alert-aviso">@Icons.Svg("alert")<div>@L.F("A base da {0} ainda não tem a", _snap.SedeDe(_confirmando).Bu) <strong>@L["posição exata"]</strong>@L[", então não dá para mostrar no mapa."] @if (_ator.Pode(Perm.Administrar)) { <a href="/admin?aba=cfg">@L["Definir agora"]</a> } else { <span>@L["Peça ao administrador para definir em Administração → Configurações."]</span> }</div></div> }
             else { <div class="alert-box alert-ok">@Icons.Svg("check")<div>@L["Vai aparecer no mapa na posição exata da empresa."]</div></div> }
-        }
-        else if (_confPlanta == ConfirmacaoLocal.Casa)
-        {
-            @if (_confirmando.CasaLat is null) { <div class="alert-box alert-aviso">@Icons.Svg("alert")<div>@L["A casa deste técnico ainda não tem posição no mapa."] <a href="/tecnicos/@_confirmando.Id">@L["Definir na ficha"]</a></div></div> }
         }
         <div class="form-grid">
             @if (_confPlanta is not (ConfirmacaoLocal.Howden or ConfirmacaoLocal.Casa))
@@ -464,8 +462,8 @@ else
                 aprox = !todosConf && !viagem && g.Estados.Any(e => e.Precisao == "aproximada"),
                 iniciais = Avatar.Iniciais(g.Estados[0].Tecnico.Nome),
                 rotulo = viagem ? L["Em deslocamento (posição no trajeto não rastreada)"] : todosConf ? L["Localização confirmada"]
-                    : g.Estados.All(e => e.LocalFonte == "howden") ? L.F("Na {0} — disponível", _snap.HowdenNome)
-                    : g.Estados.All(e => e.LocalFonte == "casa") ? L["Em casa (endereço do cadastro)"] : L["Localização prevista pela agenda"],
+                    : g.Estados.All(e => e.LocalFonte == "howden") ? L.F("Na {0} — fora de viagem", L[g.Estados[0].LocalTexto])
+                    : L["Localização prevista pela agenda"],
                 aviso = g.Estados.Any(e => e.Precisao == "aproximada") && !todosConf ? L["Posição APROXIMADA (só a cidade foi encontrada) — corrija o endereço no cadastro ou marque no mapa."] : "",
                 tecnicos = g.Estados.Select(e => new { nome = $"{e.Tecnico.Nome} — {L[Ui.Op(e.Status).Label]} ({(Posicao(e)!.Value.conf ? L["confirmada"] : L["prevista"])})", cor = Ui.Op(e.Status).Color }),
             });
@@ -700,7 +698,7 @@ else
     private string LinhaLocal(Estado e)
     {
         if (e.LocalFonte == "nenhum") return L["Sem localização definida"];
-        if (!e.ConfirmacaoVigente && e.LocalFonte is "casa" or "howden") return Ui.Corte(L[e.LocalTexto], 44);
+        if (!e.ConfirmacaoVigente && e.LocalFonte == "howden") return Ui.Corte(L[e.LocalTexto], 44);
         var tipo = e.ConfirmacaoVigente ? L["confirmada"] : L["prevista"];
         return $"{Ui.Corte(L[e.ConfirmacaoVigente && e.Confirmacao is { } c ? c.Texto : e.LocalTexto], 40)} ({tipo})";
     }

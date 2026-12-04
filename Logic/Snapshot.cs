@@ -27,14 +27,23 @@ public sealed class Snapshot
     public string FusoPadrao { get; init; } = "America/Sao_Paulo";
     public int[] DiasAlerta { get; init; } = { 30, 60, 90 };
     public int ConfirmacaoHoras { get; init; } = 24;
-    /// <summary>Local da empresa usado quando o técnico está "na Howden" (Administração → Configurações).</summary>
-    public string HowdenNome { get; init; } = "Howden South America";
-    public string HowdenEndereco { get; init; } = "";
-    public double? HowdenLat { get; init; }
-    public double? HowdenLon { get; init; }
+    /// <summary>Base de cada BU (HSA, HCHL, HPU): onde o técnico fica quando não está em viagem nem em atendimento
+    /// (Administração → Configurações).</summary>
+    public Dictionary<string, Sede> Sedes { get; init; } = new();
+    /// <summary>Base da BU (HSA quando a BU não tem cadastro).</summary>
+    public Sede SedeBu(string? bu) => Sedes.GetValueOrDefault(string.IsNullOrWhiteSpace(bu) ? Vocab.BuPadrao : bu!) ?? Sedes.GetValueOrDefault(Vocab.BuPadrao) ?? new Sede { Bu = Vocab.BuPadrao, Nome = NomeSedePadrao(Vocab.BuPadrao) };
+    public Sede SedeDe(Tecnico? t) => SedeBu(Vocab.BuDe(t));
+    public Sede SedeDe(string tecnicoId) => SedeDe(Tecnicos.GetValueOrDefault(tecnicoId ?? ""));
+    // atalhos da base da HSA (compatibilidade)
+    public string HowdenNome => SedeBu(Vocab.BuPadrao).Nome;
+    public string HowdenEndereco => SedeBu(Vocab.BuPadrao).Endereco;
+    public double? HowdenLat => SedeBu(Vocab.BuPadrao).Lat;
+    public double? HowdenLon => SedeBu(Vocab.BuPadrao).Lon;
+    public string HowdenNivel => SedeBu(Vocab.BuPadrao).Nivel;
 
-    /// <summary>Precisão da posição da Howden (endereco | manual | link = exata).</summary>
-    public string HowdenNivel { get; init; } = "";
+    /// <summary>Chave de configuração da base da BU: a HSA usa as chaves antigas (howden_*), as outras howden_{bu}_*.</summary>
+    public static string CfgSede(string bu, string campo) => bu == Vocab.BuPadrao ? $"howden_{campo}" : $"howden_{bu.ToLowerInvariant()}_{campo}";
+    public static string NomeSedePadrao(string bu) => bu switch { "HCHL" => "Howden Chile", "HPU" => "Howden Perú", _ => "Howden South America" };
 
     /// <summary>Nível de precisão da posição de uma planta: manual | endereco | cep | cidade | estado | pais | "" (sem posição).</summary>
     public static string NivelPlanta(Planta? p) =>
@@ -68,18 +77,25 @@ public sealed class Snapshot
         }
         Vocab.TiposIndExtras = Vocab.LerTiposExtras(db.Cfg(Vocab.CfgTiposCompromisso));
         Vocab.TiposAgendaCfg = Vocab.LerTiposAgenda(db.Cfg(Vocab.CfgTiposAgenda));
-        var hNivel = db.Cfg("howden_nivel");
-        var hExata = Exata(hNivel);
-        var hNome = db.Cfg("howden_nome", "Howden South America");
-        double? hLat = hExata && double.TryParse(db.Cfg("howden_lat"), nf, ci, out var hl) ? hl : null;
-        double? hLon = hExata && double.TryParse(db.Cfg("howden_lon"), nf, ci, out var ho) ? ho : null;
+        var sedes = new Dictionary<string, Sede>();
+        foreach (var (bu, _) in Vocab.Bus)
+        {
+            var niv = db.Cfg(CfgSede(bu, "nivel")); var exata = Exata(niv);
+            sedes[bu] = new Sede
+            {
+                Bu = bu, Nome = db.Cfg(CfgSede(bu, "nome"), NomeSedePadrao(bu)), Endereco = db.Cfg(CfgSede(bu, "endereco")), Nivel = niv,
+                // a base só vai ao mapa com posição EXATA (endereço encontrado ou marcada à mão)
+                Lat = exata && double.TryParse(db.Cfg(CfgSede(bu, "lat")), nf, ci, out var la) ? la : null,
+                Lon = exata && double.TryParse(db.Cfg(CfgSede(bu, "lon")), nf, ci, out var lo) ? lo : null,
+            };
+        }
         var confs = db.Confirmacoes.Todos();
         foreach (var c in confs)
         {
-            if (c.PlantaId == ConfirmacaoLocal.Howden || (string.IsNullOrEmpty(c.PlantaId) && c.Lat is null && DocEngine.Norm(c.Texto) == DocEngine.Norm(hNome)))
-            { c.Lat = hLat; c.Lon = hLon; }                                                         // "na Howden": sempre a posição exata cadastrada da empresa
-            else if (c.PlantaId == ConfirmacaoLocal.Casa)
-            { var tc = tecnicos.GetValueOrDefault(c.TecnicoId); c.Lat = tc?.CasaLat; c.Lon = tc?.CasaLon; }
+            var sede = sedes.GetValueOrDefault(Vocab.BuDe(tecnicos.GetValueOrDefault(c.TecnicoId))) ?? sedes[Vocab.BuPadrao];
+            // "na base" (e o antigo "em casa", que deixou de existir): sempre a posição cadastrada da base da BU do técnico
+            if (c.PlantaId is ConfirmacaoLocal.Howden or ConfirmacaoLocal.Casa || (string.IsNullOrEmpty(c.PlantaId) && c.Lat is null && sedes.Values.Any(x => DocEngine.Norm(c.Texto) == DocEngine.Norm(x.Nome))))
+            { c.Lat = sede.Lat; c.Lon = sede.Lon; if (c.PlantaId == ConfirmacaoLocal.Casa) { c.PlantaId = ConfirmacaoLocal.Howden; c.Texto = sede.Nome; } }
             else if (!string.IsNullOrEmpty(c.PlantaId) && plantas.TryGetValue(c.PlantaId, out var pc)) { c.Lat = pc.Lat; c.Lon = pc.Lon; }
         }
         return new Snapshot
@@ -90,9 +106,7 @@ public sealed class Snapshot
             Especialidades = db.Especialidades.Todos().ToDictionary(x => x.Id), Confirmacoes = confs, FeriadosCfg = db.Cfg(Feriados.CfgChave),
             Documentos = db.Documentos.Todos(), Requisitos = db.Requisitos.Todos(),
             FusoPadrao = db.FusoPadrao, DiasAlerta = db.DiasAlerta, ConfirmacaoHoras = db.ConfirmacaoValidadeHoras,
-            HowdenNome = hNome, HowdenEndereco = db.Cfg("howden_endereco"), HowdenNivel = hNivel,
-            // a Howden só vai ao mapa com posição EXATA (endereço encontrado ou marcada à mão)
-            HowdenLat = hLat, HowdenLon = hLon,
+            Sedes = sedes,
         };
     }
 
@@ -131,4 +145,15 @@ public sealed class Snapshot
         var p = Planta(id);
         return p is null ? "" : (Cliente(p.ClienteId)?.Nome is { } c ? $"{c} · {p.Nome}" : p.Nome);
     }
+}
+
+/// <summary>Base de uma BU (escritório/oficina da Howden no país).</summary>
+public sealed class Sede
+{
+    public string Bu { get; init; } = "";
+    public string Nome { get; init; } = "";
+    public string Endereco { get; init; } = "";
+    public string Nivel { get; init; } = "";
+    public double? Lat { get; init; }
+    public double? Lon { get; init; }
 }

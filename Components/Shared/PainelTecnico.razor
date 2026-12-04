@@ -36,21 +36,15 @@
             <div class="muted sm">@(L[E.LocalFonte switch {
                 "atendimento" => "Em atendimento na planta (pela agenda).",
                 "viagem" => "Em deslocamento: a posição ao longo do trajeto não é rastreada.",
-                "howden" => Snap.HowdenLat is null ? "Na empresa — o endereço da Howden ainda não tem coordenadas (Administração → Configurações)." : "Na empresa, fora de viagem: disponível.",
-                "casa" => E.Lat is null ? "Em casa — o endereço residencial ainda não foi localizado no mapa (ficha do técnico)." : "Em casa, no endereço do cadastro: disponível.",
+                "howden" => E.Lat is null ? "Na base da BU — o endereço da base ainda não tem coordenadas (Administração → Configurações)." : "Na base da BU, fora de viagem.",
                 _ => "Último ponto conhecido pela agenda." }])</div>
-            @if (E.LocalFonte == "howden" && Snap.HowdenLat is null && Ator.Pode(Perm.Administrar)) { <a class="btn-ghost sm mt8" href="/admin?aba=cfg">@Icons.Svg("pin")@L["Definir a posição exata da Howden"]</a> }
-            @if (E.LocalFonte == "casa" && E.Tecnico.CasaLat is null && Ator.Pode(Perm.EditarTecnicos)) { <a class="btn-ghost sm mt8" href="/tecnicos/@E.Tecnico.Id">@Icons.Svg("pin")@L["Definir a casa na ficha"]</a> }
+            @if (E.LocalFonte == "howden" && E.Lat is null && Ator.Pode(Perm.Administrar)) { <a class="btn-ghost sm mt8" href="/admin?aba=cfg">@Icons.Svg("pin")@L["Definir a posição exata da base"]</a> }
             @if (E.Precisao == "aproximada" && E.LocalFonte != "viagem") { <div class="sm warn mt8">≈ @L["Posição aproximada (só a cidade foi encontrada)."]</div> }
         }
     </div>
     <div class="loc-bloco base-bloco">
         <div class="loc-tit"><span class="tag">@L["Fora de viagem, fica…"]</span></div>
-        <div class="segmented sm base-seg" role="group" aria-label="@L["Onde fica quando não está em viagem"]">
-            <button class="@(E.Tecnico.LocalBase != Vocab.BaseHowden ? "active" : "")" disabled="@(!PodeConfirmar)" @onclick="() => Base(Vocab.BaseCasa)">@Icons.Svg("user")@L["Em casa"]</button>
-            <button class="@(E.Tecnico.LocalBase == Vocab.BaseHowden ? "active" : "")" disabled="@(!PodeConfirmar)" @onclick="() => Base(Vocab.BaseHowden)">@Icons.Svg("customers")@L["Na"] @Snap.HowdenNome</button>
-        </div>
-        @if (E.Tecnico.LocalBaseDesde is { } desde) { <div class="muted sm mt8">@L.F("Marcado em {0} por {1}.", Ui.Hora(desde, null, Snap, true), E.Tecnico.LocalBasePor)</div> }
+        <div class="sm">@Icons.Svg("customers")@L.F("Na base da {0}: {1}", Snap.SedeDe(E.Tecnico).Bu, Snap.SedeDe(E.Tecnico).Nome)</div>
         @if (E.Status is Vocab.OpViagem or Vocab.OpAtendimento) { <div class="muted sm mt8">@L["Vale quando terminar a viagem/atendimento atual."]</div> }
     </div>
     <div class="loc-bloco loc-conf">
@@ -139,14 +133,9 @@
     [Parameter] public DateTime Instante { get; set; }
     [Parameter] public EventCallback OnFechar { get; set; }
     [Parameter] public EventCallback OnConfirmar { get; set; }
-    /// <summary>Chamado depois de mudar "em casa / na Howden" (a página recarrega os dados).</summary>
+    /// <summary>Chamado depois de uma mudança feita no painel (a página recarrega os dados).</summary>
     [Parameter] public EventCallback OnMudou { get; set; }
 
-    private async Task Base(string b)
-    {
-        try { Svc.DefinirLocalBase(Ator, E.Tecnico.Id, b); Sessao.Avisar(b == Vocab.BaseHowden ? L.F("{0}: na {1}.", E.Tecnico.Nome, Snap.HowdenNome) : L.F("{0}: em casa.", E.Tecnico.Nome)); await OnMudou.InvokeAsync(); }
-        catch (Exception ex) { Sessao.Avisar(string.Join(" ", Ui.Erros(ex).Select(x => L[x])), true); }
-    }
 
     private Task Fechar() => OnFechar.InvokeAsync();
     private bool PodeConfirmar => Ator.Pode(Perm.ConfirmarLocal, E.Tecnico.Id);

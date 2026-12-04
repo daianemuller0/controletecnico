@@ -76,8 +76,9 @@ else if (_aba == "cfg" && _ator.Pode(Perm.Administrar))
         </div></div>
     </div>
     <div class="panel mt16" style="max-width:900px">
-        <div class="panel-head"><div class="panel-title">@Icons.Svg("customers")@(L["Endereço da empresa (técnicos \"na Howden\")"])</div></div>
-        <p class="muted sm">@L["Quando um técnico não está em viagem ele aparece"] <strong>@L["em casa"]</strong> @L["(endereço da ficha) ou, se marcado,"] <strong>@L["neste endereço"]</strong>@L[". Em ambos os casos fica disponível."]</p>
+        <div class="panel-head"><div class="panel-title">@Icons.Svg("customers")@L["Base de cada BU (técnicos fora de viagem)"]</div></div>
+        <p class="muted sm">@L["Quando um técnico não está em viagem nem em atendimento ele fica sempre na base da BU dele (HSA, HCHL ou HPU)."]</p>
+        <div class="tabs mt8">@foreach (var (cod, nome) in Vocab.Bus) { var c = cod; <button class="tab @(_hBu == c ? "active" : "")" @onclick="@(() => { _hBu = c; _errosH = null; HowdenCarregar(); })">@L[nome]@if (Svc.Howden(c).lat is null) { <span class="tag warn sm" style="margin-left:6px">@L["sem posição"]</span> }</button> }</div>
         <div class="form-grid g3">
             <label class="fld">@L["Nome do local"]<input @bind="_hNome" maxlength="80" /></label>
             <label class="fld full">@L["Endereço (rua, número, bairro)"]<input @bind="_hRua" /></label>
@@ -85,11 +86,11 @@ else if (_aba == "cfg" && _ator.Pode(Perm.Administrar))
             <label class="fld">@L["Estado"]<input @bind="_hEstado" /></label>
             <label class="fld">@L["País"]<input @bind="_hPais" /></label>
         </div>
-        <div class="mt8"><strong class="sm">@L["Posição exata da empresa no mapa"]</strong>
-            <PosicaoExata Lat="@Svc.Howden().lat" Lon="@Svc.Howden().lon" Nivel="@Db.Cfg("howden_nivel")" OnDefinir="HowdenNoMapa" />
+        <div class="mt8"><strong class="sm">@L["Posição exata da base no mapa"]</strong>
+            <PosicaoExata @key="_hBu" Lat="@Svc.Howden(_hBu).lat" Lon="@Svc.Howden(_hBu).lon" Nivel="@Db.Cfg(Snapshot.CfgSede(_hBu, "nivel"))" OnDefinir="HowdenNoMapa" />
         </div>
         @if (_errosH is { Count: > 0 }) { <div class="alert-box alert-erro mt8">@Icons.Svg("alert")<div>@foreach (var e in _errosH) { <div>@L[e]</div> }</div></div> }
-        <div class="modal-actions"><button class="btn-primary" @onclick="SalvarHowden">@Icons.Svg("check")@L["Salvar endereço da empresa"]</button></div>
+        <div class="modal-actions"><button class="btn-primary" @onclick="SalvarHowden">@Icons.Svg("check")@L.F("Salvar a base da {0}", _hBu)</button></div>
     </div>
     <div class="panel mt16" style="max-width:900px">
         <div class="panel-head"><div class="panel-title">@Icons.Svg("mail")@L["E-mail do relatório do serviço"]</div></div>
@@ -268,18 +269,21 @@ else if (_aba == "demo" && false)       // aba "Dados" oculta para todos
 
     // ---- endereço da Howden
     private bool _mapaH;
+    private string _hBu = Vocab.BuPadrao;
+    private string H(string campo, string padrao = "") => Db.Cfg(Snapshot.CfgSede(_hBu, campo), padrao);
+    private string PaisPadrao => _hBu switch { "HCHL" => "Chile", "HPU" => "Peru", _ => "Brasil" };
     private string _hNome = "", _hRua = "", _hCidade = "", _hEstado = "", _hPais = "", _hLat = "", _hLon = ""; private List<string>? _errosH;
     private void HowdenCarregar()
     {
-        var h = Svc.Howden(); var ci = System.Globalization.CultureInfo.InvariantCulture;
-        _hNome = h.nome; _hRua = Db.Cfg("howden_end_rua"); _hCidade = Db.Cfg("howden_end_cidade"); _hEstado = Db.Cfg("howden_end_estado"); _hPais = Db.Cfg("howden_end_pais", "Brasil");
+        var h = Svc.Howden(_hBu); var ci = System.Globalization.CultureInfo.InvariantCulture;
+        _hNome = h.nome; _hRua = H("end_rua"); _hCidade = H("end_cidade"); _hEstado = H("end_estado"); _hPais = H("end_pais", PaisPadrao);
         _hLat = h.lat?.ToString(ci) ?? ""; _hLon = h.lon?.ToString(ci) ?? "";
     }
     private static double? Num(string s) => double.TryParse(s.Replace(',', '.').Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
     private async Task HowdenNoMapa((double lat, double lon, string origem) x)
     {
         _errosH = null;
-        try { await Svc.SalvarHowdenAsync(_ator, _hNome, _hRua, _hCidade, _hEstado, _hPais, x.lat, x.lon, null); HowdenCarregar(); Sessao.Avisar(L["Posição exata da Howden gravada."]); }
+        try { await Svc.SalvarHowdenAsync(_ator, _hNome, _hRua, _hCidade, _hEstado, _hPais, x.lat, x.lon, null, _hBu); HowdenCarregar(); Sessao.Avisar(L["Posição exata da base gravada."]); }
         catch (Exception ex) { _errosH = Ui.Erros(ex); }
     }
 
@@ -289,9 +293,9 @@ else if (_aba == "demo" && false)       // aba "Dados" oculta para todos
         try
         {
             // endereço igual e posição já exata: mantém a posição; endereço mudou: procura de novo (só aceita o endereço exato)
-            var mesmoEndereco = _hRua == Db.Cfg("howden_end_rua") && _hCidade == Db.Cfg("howden_end_cidade") && _hEstado == Db.Cfg("howden_end_estado") && _hPais == Db.Cfg("howden_end_pais", "Brasil");
-            var manter = mesmoEndereco && Snapshot.Exata(Db.Cfg("howden_nivel"));
-            var r = await Svc.SalvarHowdenAsync(_ator, _hNome, _hRua, _hCidade, _hEstado, _hPais, manter ? Num(_hLat) : null, manter ? Num(_hLon) : null, Geo);
+            var mesmoEndereco = _hRua == H("end_rua") && _hCidade == H("end_cidade") && _hEstado == H("end_estado") && _hPais == H("end_pais", PaisPadrao);
+            var manter = mesmoEndereco && Snapshot.Exata(H("nivel"));
+            var r = await Svc.SalvarHowdenAsync(_ator, _hNome, _hRua, _hCidade, _hEstado, _hPais, manter ? Num(_hLat) : null, manter ? Num(_hLon) : null, Geo, _hBu);
             HowdenCarregar();
             if (r is { Ok: false }) _errosH = new() { L.F("Endereço salvo, mas a posição exata não foi encontrada: {0}", L[r.Mensagem]) };
             else Sessao.Avisar(r is { Ok: true } ? L["Endereço salvo e encontrado no mapa no endereço exato."] : L["Endereço salvo."]);

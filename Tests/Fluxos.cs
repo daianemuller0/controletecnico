@@ -81,7 +81,7 @@ public class AgendaTests
         var est = AgendaEngine.EstadoEm(snap, ev, snap.Tecnicos[t.Id], DateTime.UtcNow, DateTime.UtcNow);
         Assert.Equal(Vocab.OpDisponivel, est.Status);
         Assert.False(est.AgendaMantida);
-        Assert.Equal("casa", est.LocalFonte);        // fora de viagem: em casa (endereço do cadastro)
+        Assert.Equal("howden", est.LocalFonte);      // fora de viagem: na base da BU
     }
 
     [Fact]
@@ -1316,20 +1316,22 @@ public class PdfAlteracoesTests
     }
 
     [Fact]
-    public void Fora_de_viagem_fica_em_casa_ou_na_Howden_e_disponivel()
+    public void Fora_de_viagem_fica_sempre_na_base_da_BU()
     {
-        using var a = new Amb(); var t = a.NovoTec();
+        using var a = new Amb(); var t = a.NovoTec(); var c = a.NovoTec();
         t = a.Db.Tecnicos.Obter(t.Id)!; t.CasaLat = -23.5; t.CasaLon = -46.6; t.Cidade = "São Paulo"; t.Estado = "SP"; a.Svc.SalvarTecnico(a.Gestao, t);
-        var agora = DateTime.UtcNow;
-        var s = a.Svc.Foto(); var est = AgendaEngine.EstadoEm(s, AgendaEngine.Eventos(s), s.Tecnicos[t.Id], agora, agora);
-        Assert.Equal(Vocab.OpDisponivel, est.Status); Assert.Equal("casa", est.LocalFonte); Assert.Equal(-23.5, est.Lat); Assert.StartsWith("Em casa", est.LocalTexto);
-
+        c = a.Db.Tecnicos.Obter(c.Id)!; c.BU = "HCHL"; a.Svc.SalvarTecnico(a.Admin, c);
         a.Svc.SalvarHowdenAsync(a.Admin, "Howden South America", "Rua Teste, 1", "Cidade X", "MG", "Brasil", -19.9, -44.0, null).GetAwaiter().GetResult();
-        Assert.Throws<UnauthorizedAccessException>(() => a.Svc.DefinirLocalBase(a.Consulta, t.Id, Vocab.BaseHowden));
-        a.Svc.DefinirLocalBase(a.Gestao, t.Id, Vocab.BaseHowden);
-        s = a.Svc.Foto(); est = AgendaEngine.EstadoEm(s, AgendaEngine.Eventos(s), s.Tecnicos[t.Id], agora, agora);
+        a.Svc.SalvarHowdenAsync(a.Admin, "Howden Chile", "Av. Teste, 2", "Santiago", "", "Chile", -33.4, -70.6, null, "HCHL").GetAwaiter().GetResult();
+        var agora = DateTime.UtcNow;
+        var s = a.Svc.Foto(); var ev = AgendaEngine.Eventos(s);
+        var est = AgendaEngine.EstadoEm(s, ev, s.Tecnicos[t.Id], agora, agora);
+        // a casa do cadastro não vale mais: fica na base da HSA
         Assert.Equal(Vocab.OpDisponivel, est.Status); Assert.Equal("howden", est.LocalFonte); Assert.Equal(-19.9, est.Lat); Assert.Equal("Howden South America", est.LocalTexto);
-        Assert.Contains(a.Db.Auditorias.Todos(), x => x.Acao == "tecnico.local");
+        var ec = AgendaEngine.EstadoEm(s, ev, s.Tecnicos[c.Id], agora, agora);
+        Assert.Equal("howden", ec.LocalFonte); Assert.Equal(-33.4, ec.Lat); Assert.Equal("Howden Chile", ec.LocalTexto);
+        Assert.Equal("Howden South America", a.Svc.Howden().nome); Assert.Equal(-33.4, a.Svc.Howden("HCHL").lat);
+        Assert.Throws<ValidacaoException>(() => a.Svc.SalvarHowdenAsync(a.Admin, "X Y", "", "", "", "", null, null, null, "ZZZ").GetAwaiter().GetResult());
     }
 }
 
@@ -1809,7 +1811,6 @@ public class MapaAssertivoTests
         using var a = new Amb(); var t = a.NovoTec();
         var r = await a.Svc.SalvarHowdenAsync(a.Admin, "Howden South America", "Rua Inexistente, 10", "", "MG", "Brasil", null, null, Geo(_ => Brasil));
         Assert.False(r!.Ok); Assert.Null(a.Svc.Foto().HowdenLat);                       // não grava o centro do Brasil
-        a.Svc.DefinirLocalBase(a.Gestao, t.Id, Vocab.BaseHowden);
         var s = a.Svc.Foto(); var est = AgendaEngine.EstadoEm(s, AgendaEngine.Eventos(s), s.Tecnicos[t.Id], DateTime.UtcNow, DateTime.UtcNow);
         Assert.Null(est.Lat);                                                            // sem posição exata, não aparece em lugar errado
         await a.Svc.SalvarHowdenAsync(a.Admin, "Howden South America", "Rua X, 10", "Contagem", "MG", "Brasil", -19.9312, -44.0533, null);
@@ -1818,22 +1819,22 @@ public class MapaAssertivoTests
     }
 
     [Fact]
-    public async Task Confirmar_na_Howden_ou_em_casa_usa_a_posicao_do_cadastro()
+    public async Task Confirmar_na_base_usa_a_posicao_cadastrada_da_BU()
     {
         using var a = new Amb(); var t = a.NovoTec();
         // confirmação antiga, só em texto com o nome da empresa (como era feito antes)
         a.Svc.ConfirmarLocal(a.Gestao, t.Id, "", "Howden South America", null, null, "");
         var c = a.Svc.ConfirmarLocal(a.Gestao, t.Id, ConfirmacaoLocal.Howden, "", null, null, "");
         Assert.Equal("Howden South America", c.Texto);
-        Assert.Equal(Vocab.BaseHowden, a.Db.Tecnicos.Obter(t.Id)!.LocalBase);          // também passa a "fica na Howden"
         Assert.All(a.Svc.Foto().Confirmacoes, x => Assert.Null(x.Lat));                  // sem posição exata da empresa: fora do mapa
         await a.Svc.SalvarHowdenAsync(a.Admin, "Howden South America", "Rua X, 10", "Contagem", "MG", "Brasil", -19.9312, -44.0533, null);
         Assert.All(a.Svc.Foto().Confirmacoes, x => Assert.Equal(-19.9312, x.Lat));       // as duas seguem a posição exata cadastrada
 
+        // "em casa" não existe mais: vira a base da BU
         var tt = a.Db.Tecnicos.Obter(t.Id)!; tt.CasaLat = -23.55; tt.CasaLon = -46.63; tt.CasaGeoNivel = "endereco"; a.Db.Tecnicos.Salvar(tt);
         var casa = a.Svc.ConfirmarLocal(a.Gestao, t.Id, ConfirmacaoLocal.Casa, "", null, null, "");
-        Assert.Equal(Vocab.BaseCasa, a.Db.Tecnicos.Obter(t.Id)!.LocalBase);
-        Assert.Equal(-23.55, a.Svc.Foto().Confirmacoes.Single(x => x.Id == casa.Id).Lat);
+        Assert.Equal(ConfirmacaoLocal.Howden, casa.PlantaId); Assert.Equal("Howden South America", casa.Texto);
+        Assert.Equal(-19.9312, a.Svc.Foto().Confirmacoes.Single(x => x.Id == casa.Id).Lat);
     }
 
     [Fact]

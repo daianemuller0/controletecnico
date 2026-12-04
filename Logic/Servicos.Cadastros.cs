@@ -767,21 +767,6 @@ public sealed partial class Servicos
 
 public sealed partial class Servicos
 {
-    // ------------------------------------------------ em casa / na Howden
-    /// <summary>Marca onde o técnico fica quando não está em viagem: em casa (endereço do cadastro) ou na Howden.</summary>
-    public Tecnico DefinirLocalBase(Ator ator, string tecnicoId, string localBase)
-    {
-        ExigirTecnicoBu(ator, tecnicoId);
-        ator.Exigir(Perm.ConfirmarLocal, tecnicoId);
-        if (localBase is not (Vocab.BaseCasa or Vocab.BaseHowden)) throw new ValidacaoException("Local inválido.");
-        var t = Db.Tecnicos.Obter(tecnicoId) ?? throw new ValidacaoException("Técnico não encontrado.");
-        if (t.LocalBase == localBase) return t;
-        t.LocalBase = localBase; t.LocalBaseDesde = DateTime.UtcNow; t.LocalBasePor = ator.Login;
-        Db.Tecnicos.Salvar(t, ator.Login);
-        Auditar(ator, "tecnico.local", "tecnico", t.Id, $"{t.Nome}: {(localBase == Vocab.BaseHowden ? "na " + Db.Cfg("howden_nome", "Howden South America") : "em casa")}");
-        return t;
-    }
-
     /// <summary>Localiza a casa do técnico em cascata (endereço → cidade → estado → país) e grava as coordenadas.</summary>
     public async Task<GeoResultado> LocalizarCasaAsync(Ator ator, string tecnicoId, Geocoder geo, bool limparSeFalhar = false)
     {
@@ -839,19 +824,21 @@ public sealed partial class Servicos
         return t;
     }
 
-    public (string nome, string endereco, double? lat, double? lon) Howden()
+    public (string nome, string endereco, double? lat, double? lon) Howden(string bu = Vocab.BuPadrao)
     {
-        var s = Foto(); return (s.HowdenNome, s.HowdenEndereco, s.HowdenLat, s.HowdenLon);
+        var s = Foto().SedeBu(bu); return (s.Nome, s.Endereco, s.Lat, s.Lon);
     }
 
-    /// <summary>Endereço da Howden South America (onde ficam os técnicos marcados "na Howden"). Geocodifica se não vierem coordenadas.</summary>
-    public async Task<GeoResultado?> SalvarHowdenAsync(Ator ator, string nome, string endereco, string cidade, string estado, string pais, double? lat, double? lon, Geocoder? geo)
+    /// <summary>Endereço da base de uma BU (onde ficam os técnicos dela fora de viagem). Geocodifica se não vierem coordenadas.</summary>
+    public async Task<GeoResultado?> SalvarHowdenAsync(Ator ator, string nome, string endereco, string cidade, string estado, string pais, double? lat, double? lon, Geocoder? geo, string bu = Vocab.BuPadrao)
     {
         ator.Exigir(Perm.Administrar);
+        if (!Vocab.Bus.Any(b => b.Cod == bu)) throw new ValidacaoException("BU inválida.");
+        string K(string campo) => Snapshot.CfgSede(bu, campo);
         nome = (nome ?? "").Trim(); endereco = (endereco ?? "").Trim();
         if (nome.Length is < 2 or > 80) throw new ValidacaoException("Informe o nome do local (até 80 caracteres).");
         if ((lat.HasValue ^ lon.HasValue) || !(lat is null || Geo.CoordValida(lat, lon))) throw new ValidacaoException("Coordenadas inválidas.");
-        GeoResultado? r = null; var nivelAtual = Db.Cfg("howden_nivel");
+        GeoResultado? r = null; var nivelAtual = Db.Cfg(K("nivel"));
         var nivel = lat is null ? "" : Snapshot.Exata(nivelAtual) ? nivelAtual : "manual";
         if (lat is null && geo is { Configurado: true } && (endereco != "" || cidade != "" || estado != "" || pais != ""))
         {
@@ -860,13 +847,13 @@ public sealed partial class Servicos
             if (r.Ok && Snapshot.Exata(r.Nivel)) { lat = r.Lat; lon = r.Lon; nivel = r.Nivel; }
             else if (r.Ok) r = r with { Ok = false, Mensagem = $"O serviço de mapas só achou {Geocoder.NomeNivel(r.Nivel)}, não o endereço exato. Cole o link do Google Maps ou marque no mapa." };
         }
-        Db.SetCfg("howden_nivel", nivel, ator.Login);
+        Db.SetCfg(K("nivel"), nivel, ator.Login);
         var ci = System.Globalization.CultureInfo.InvariantCulture;
         var texto = string.Join(", ", new[] { endereco, cidade, estado, pais }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        Db.SetCfg("howden_nome", nome, ator.Login); Db.SetCfg("howden_endereco", texto, ator.Login);
-        Db.SetCfg("howden_end_rua", endereco, ator.Login); Db.SetCfg("howden_end_cidade", cidade ?? "", ator.Login);
-        Db.SetCfg("howden_end_estado", estado ?? "", ator.Login); Db.SetCfg("howden_end_pais", pais ?? "", ator.Login);
-        Db.SetCfg("howden_lat", lat?.ToString(ci) ?? "", ator.Login); Db.SetCfg("howden_lon", lon?.ToString(ci) ?? "", ator.Login);
+        Db.SetCfg(K("nome"), nome, ator.Login); Db.SetCfg(K("endereco"), texto, ator.Login);
+        Db.SetCfg(K("end_rua"), endereco, ator.Login); Db.SetCfg(K("end_cidade"), cidade ?? "", ator.Login);
+        Db.SetCfg(K("end_estado"), estado ?? "", ator.Login); Db.SetCfg(K("end_pais"), pais ?? "", ator.Login);
+        Db.SetCfg(K("lat"), lat?.ToString(ci) ?? "", ator.Login); Db.SetCfg(K("lon"), lon?.ToString(ci) ?? "", ator.Login);
         Auditar(ator, "config.howden", "config", "", $"{nome}: {texto}" + (lat is null ? " (sem coordenadas)" : $" ({lat:0.####}, {lon:0.####})"));
         return r;
     }
