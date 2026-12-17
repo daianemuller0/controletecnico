@@ -1580,6 +1580,37 @@ public class RelatorioServicoTests
         Assert.Equal("a@b.com; c@d.com", a.Svc.DestinatariosRelatorio().para);
         Assert.Equal("a@b.com; c@d.com; e@f.com", a.Svc.RascunhoRelatorio(tec, v.Id, RelatorioServico.Oportunidade).Para);
     }
+
+    [Fact]
+    public void Destinatarios_do_relatorio_sao_de_cada_BU_e_nao_mudam_os_das_outras()
+    {
+        using var a = new Amb(); var t = a.NovoTec("Técnico Escalado"); var p = a.NovaPlanta();
+        var v = a.Svc.SalvarViagem(a.Gestao, new Viagem { Projeto = "4500777", Status = Vocab.ViagemConfirmada, TecnicoIds = t.Id, PlantaId = p.Id }, new(),
+            new() { new Atendimento { PlantaId = p.Id, IniPrev = Amb.Fut(3), FimPrev = Amb.Fut(4, 17), TecnicoIds = t.Id } });
+        var tec = new Ator { Login = "tec1", Nome = "Técnico Escalado", Papel = Roles.Tecnico, TecnicoId = t.Id };
+
+        a.Svc.SalvarDestinatariosRelatorio(a.Admin, "HSA", "brasil@b.com", "venda-br@b.com");
+        // a HCHL ainda sem os próprios: usa os da HSA, como antes
+        Assert.False(a.Svc.DestinatariosProprios("HCHL"));
+        Assert.Equal("brasil@b.com", a.Svc.DestinatariosRelatorio("HCHL").para);
+
+        a.Svc.SalvarDestinatariosRelatorio(a.Admin, "HCHL", "chile@b.com", "");
+        a.Svc.SalvarDestinatariosRelatorio(a.Admin, "HPU", "peru@b.com", "venda-pe@b.com");
+        Assert.True(a.Svc.DestinatariosProprios("HCHL"));
+        Assert.Equal(("brasil@b.com", "venda-br@b.com"), a.Svc.DestinatariosRelatorio("HSA"));
+        Assert.Equal(("chile@b.com", ""), a.Svc.DestinatariosRelatorio("HCHL"));
+        Assert.Equal(("peru@b.com", "venda-pe@b.com"), a.Svc.DestinatariosRelatorio("HPU"));
+
+        // mudar a HSA não mexe nas outras
+        a.Svc.SalvarDestinatariosRelatorio(a.Admin, "HSA", "outro@b.com", "");
+        Assert.Equal("chile@b.com", a.Svc.DestinatariosRelatorio("HCHL").para);
+        Assert.Equal("peru@b.com", a.Svc.DestinatariosRelatorio("HPU").para);
+
+        // o relatório da viagem usa os da BU dela (sem BU = HSA)
+        Assert.Equal("outro@b.com", a.Svc.RascunhoRelatorio(tec, v.Id, RelatorioServico.Finalizado).Para);
+        var vv = a.Db.Viagens.Obter(v.Id)!; vv.BU = "HPU"; a.Db.Viagens.Salvar(vv, "teste");
+        Assert.Equal("peru@b.com; venda-pe@b.com", a.Svc.RascunhoRelatorio(tec, v.Id, RelatorioServico.Oportunidade, "Cliente quer orçamento.").Para);
+    }
 }
 
 public class ClassificacaoETraineeTests

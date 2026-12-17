@@ -31,6 +31,9 @@ public static class RelatorioServico
 
     // destinatários: configuráveis em Administração → Configurações (valores padrão da equipe)
     public const string CfgPara = "relatorio_para", CfgParaVenda = "relatorio_para_venda";
+    /// <summary>Chaves dos destinatários de cada BU. A BU padrão (HSA) usa as chaves de sempre; as outras têm as suas.</summary>
+    public static string CfgParaBu(string bu) => bu == Vocab.BuPadrao ? CfgPara : $"{CfgPara}_{bu.ToLowerInvariant()}";
+    public static string CfgParaVendaBu(string bu) => bu == Vocab.BuPadrao ? CfgParaVenda : $"{CfgParaVenda}_{bu.ToLowerInvariant()}";
     public const string ParaPadrao = "Demis.Buffulin@chartindustries.com; Rayssa.Costa@chartindustries.com; anajulia.zago@chartindustries.com";
     public const string ParaVendaPadrao = "adriana.slomp@chartindustries.com";
 

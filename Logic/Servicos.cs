@@ -559,19 +559,36 @@ public sealed partial class Servicos
     }
 
     // ------------------------------------------------ relatório do serviço (e-mail de encerramento da visita)
-    public (string para, string paraVenda) DestinatariosRelatorio() =>
-        (Db.Cfg(RelatorioServico.CfgPara, RelatorioServico.ParaPadrao), Db.Cfg(RelatorioServico.CfgParaVenda, RelatorioServico.ParaVendaPadrao));
+    private static string BuRelatorio(string? bu) => Vocab.BuValida(bu) ? bu! : Vocab.BuPadrao;
 
-    public void SalvarDestinatariosRelatorio(Ator ator, string para, string paraVenda)
+    /// <summary>Quem recebe o relatório do serviço numa viagem da BU. Cada BU tem os seus destinatários;
+    /// a BU que ainda não tem os próprios (nunca salvos) usa os da BU padrão (HSA), como antes.</summary>
+    public (string para, string paraVenda) DestinatariosRelatorio(string? bu = null)
+    {
+        var padrao = (Db.Cfg(RelatorioServico.CfgPara, RelatorioServico.ParaPadrao), Db.Cfg(RelatorioServico.CfgParaVenda, RelatorioServico.ParaVendaPadrao));
+        var b = BuRelatorio(bu);
+        return DestinatariosProprios(b) && b != Vocab.BuPadrao
+            ? (Db.Cfg(RelatorioServico.CfgParaBu(b)), Db.Cfg(RelatorioServico.CfgParaVendaBu(b)))
+            : padrao;
+    }
+
+    /// <summary>A BU já tem destinatários próprios (a BU padrão sempre tem).</summary>
+    public bool DestinatariosProprios(string? bu) => BuRelatorio(bu) is var b && (b == Vocab.BuPadrao || Db.Cfg(RelatorioServico.CfgParaBu(b)) != "");
+
+    public void SalvarDestinatariosRelatorio(Ator ator, string para, string paraVenda) => SalvarDestinatariosRelatorio(ator, Vocab.BuPadrao, para, paraVenda);
+
+    /// <summary>Grava os destinatários de UMA BU: não mexe nos das outras.</summary>
+    public void SalvarDestinatariosRelatorio(Ator ator, string bu, string para, string paraVenda)
     {
         ator.Exigir(Perm.Administrar);
+        var b = BuRelatorio(bu);
         para = RelatorioServico.Juntar(para); paraVenda = RelatorioServico.Juntar(paraVenda);
         if (para == "") throw new ValidacaoException("Informe ao menos um e-mail para o relatório do serviço.");
         var inv = RelatorioServico.Invalidos(para + ";" + paraVenda);
         if (inv.Count > 0) throw new ValidacaoException("E-mail inválido: " + string.Join(", ", inv));
-        Db.SetCfg(RelatorioServico.CfgPara, para, ator.Login);
-        Db.SetCfg(RelatorioServico.CfgParaVenda, paraVenda, ator.Login);
-        Auditar(ator, "config", "config", RelatorioServico.CfgPara, $"Destinatários do relatório do serviço: {para} · venda/ocorrência: {(paraVenda == "" ? "—" : paraVenda)}");
+        Db.SetCfg(RelatorioServico.CfgParaBu(b), para, ator.Login);
+        Db.SetCfg(RelatorioServico.CfgParaVendaBu(b), paraVenda, ator.Login);
+        Auditar(ator, "config", "config", RelatorioServico.CfgParaBu(b), $"Destinatários do relatório do serviço ({b}): {para} · venda/ocorrência: {(paraVenda == "" ? "—" : paraVenda)}");
     }
 
     /// <summary>E-mail padrão do relatório do serviço para esta viagem e este desfecho.</summary>
@@ -579,7 +596,7 @@ public sealed partial class Servicos
     {
         var v = ViagemParaParticipar(ator, viagemId);
         if (RelatorioServico.DeKey(tipo) is null) throw new ValidacaoException("Escolha como terminou o serviço.");
-        var (para, venda) = DestinatariosRelatorio();
+        var (para, venda) = DestinatariosRelatorio(Vocab.BuDe(v));   // os da BU da viagem
         return RelatorioServico.Montar(v, tipo, texto, para, venda);
     }
 
